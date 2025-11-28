@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { HeroSection } from "@/components/HeroSection";
 import { RankingSection } from "@/components/RankingSection";
+import { MenuRankingSection } from "@/components/MenuRankingSection";
 import { SpotGrid } from "@/components/SpotGrid";
 import { FilterBar } from "@/components/FilterBar";
 import { UploadModal } from "@/components/UploadModal";
@@ -14,6 +15,13 @@ import botanicalCafe from "@assets/generated_images/botanical_bright_café_inter
 import pastelCafe from "@assets/generated_images/pastel_pink_trendy_café.png";
 import industrialCafe from "@assets/generated_images/industrial_coffee_roastery.png";
 import zenCafe from "@assets/generated_images/japanese_zen_style_café.png";
+
+import latteArt from "@assets/generated_images/latte_art_coffee_drink.png";
+import matchaTiramisu from "@assets/generated_images/matcha_tiramisu_dessert.png";
+import strawberryParfait from "@assets/generated_images/strawberry_parfait_dessert.png";
+import croissantSandwich from "@assets/generated_images/croissant_avocado_sandwich.png";
+import icedCoffee from "@assets/generated_images/iced_coffee_cold_brew.png";
+import fruitTart from "@assets/generated_images/fresh_fruit_tart_dessert.png";
 
 // todo: remove mock functionality
 const mockSpots: Spot[] = [
@@ -35,6 +43,16 @@ const mockRanking = [
 const mockNewSpots = [
   { id: "1", name: "カフェ・ブラン", image: koreanCafe, location: "渋谷区神宮前", score: 92, aesthetics: ["korean" as const, "minimal" as const] },
   { id: "4", name: "ピンクパレス", image: pastelCafe, location: "渋谷区原宿", score: 90, aesthetics: ["pastel" as const, "korean" as const] },
+];
+
+// todo: remove mock functionality
+const mockMenuItems = [
+  { id: "m1", name: "ラテアート スペシャル", cafeName: "カフェ・ブラン", image: latteArt, price: 680, category: "drink" as const, isNew: true, isTrending: true },
+  { id: "m2", name: "抹茶ティラミス", cafeName: "禅カフェ", image: matchaTiramisu, price: 850, category: "dessert" as const, isTrending: true },
+  { id: "m3", name: "季節のフルーツパフェ", cafeName: "ピンクパレス", image: strawberryParfait, price: 1200, category: "dessert" as const, isNew: true },
+  { id: "m4", name: "アボカドクロワッサン", cafeName: "ファクトリー", image: croissantSandwich, price: 980, category: "food" as const },
+  { id: "m5", name: "コールドブリュー", cafeName: "グリーンハウス", image: icedCoffee, price: 580, category: "drink" as const, isNew: true },
+  { id: "m6", name: "フレッシュフルーツタルト", cafeName: "カフェ・ブラン", image: fruitTart, price: 750, category: "dessert" as const },
 ];
 
 export function HomePage() {
@@ -117,6 +135,12 @@ export function HomePage() {
             const spot = mockSpots.find((s) => s.id === item.id);
             if (spot) setSelectedSpot(spot);
           }}
+        />
+
+        <MenuRankingSection
+          title="人気メニューランキング"
+          items={mockMenuItems}
+          onItemClick={(item) => console.log("Menu clicked:", item.name)}
         />
       </div>
 
