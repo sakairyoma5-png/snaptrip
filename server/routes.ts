@@ -8,7 +8,13 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
-const JWT_SECRET = process.env.SESSION_SECRET || "snaptrip-secret-key";
+const JWT_SECRET = (() => {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET environment variable is required in production");
+  }
+  return secret || "snaptrip-dev-secret-key";
+})();
 
 interface AuthRequest extends Request {
   ownerId?: string;
