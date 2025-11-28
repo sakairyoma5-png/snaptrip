@@ -4,6 +4,8 @@
 SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写真をアップロードするだけで、AIがユーザーの美的好みを分析し、インスタ映えするカフェや旅行スポットをおすすめします。
 
 ## 主な機能
+
+### ユーザー向け機能
 - **写真解析**: OpenAI Vision APIで写真から美的好みを検出
 - **AIチャット**: 自然言語でカフェ・スポットを検索・おすすめ
 - **映えランキング**: 人気スポット・メニューのランキング表示
@@ -11,11 +13,19 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - **スポット検索**: フィルターと検索で好みのスポットを発見
 - **保存・訪問履歴**: お気に入りスポットの管理
 
+### 店舗オーナー向け機能（B2B）
+- **月額サブスクリプション**: ¥2,980/月でお店を掲載
+- **店舗管理**: 店舗情報の登録・編集
+- **メニュー管理**: メニューの登録・編集（写真付き）
+- **契約管理**: Stripeカスタマーポータルで請求管理
+
 ## 技術スタック
 - **フロントエンド**: React, TypeScript, Tailwind CSS, shadcn/ui
 - **バックエンド**: Express.js, Node.js
 - **データベース**: PostgreSQL (Drizzle ORM)
 - **AI**: OpenAI GPT-4o (Replit AI Integrations経由)
+- **決済**: Stripe (Replit AI Integrations経由)
+- **認証**: bcrypt + JWT（店舗オーナー認証）
 - **ルーティング**: wouter
 - **状態管理**: TanStack Query
 
@@ -35,6 +45,8 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 ```
 
 ## APIエンドポイント
+
+### ユーザー向けAPI
 - `GET /api/spots` - スポット一覧
 - `GET /api/spots?trending=true` - トレンドスポット
 - `GET /api/spots?new=true` - 新着スポット
@@ -42,6 +54,20 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `GET /api/ranking/menus` - メニューランキング
 - `POST /api/analyze-photo` - 写真解析
 - `POST /api/chat` - AIチャット
+
+### 店舗オーナー向けAPI
+- `POST /api/owner/register` - オーナー登録
+- `POST /api/owner/login` - オーナーログイン
+- `POST /api/owner/checkout` - サブスクリプション開始（要認証）
+- `POST /api/owner/portal` - Stripeカスタマーポータル（要認証）
+- `GET /api/owner/spots` - 自店舗一覧（要認証・要サブスクリプション）
+- `POST /api/owner/spots` - 店舗登録（要認証・要サブスクリプション）
+- `PUT /api/owner/spots/:id` - 店舗更新（要認証・要サブスクリプション）
+- `DELETE /api/owner/spots/:id` - 店舗削除（要認証・要サブスクリプション）
+- `GET /api/owner/menus` - 自メニュー一覧（要認証・要サブスクリプション）
+- `POST /api/owner/menus` - メニュー登録（要認証・要サブスクリプション）
+- `PUT /api/owner/menus/:id` - メニュー更新（要認証・要サブスクリプション）
+- `DELETE /api/owner/menus/:id` - メニュー削除（要認証・要サブスクリプション）
 
 ## 美的カテゴリ
 - `korean` - 韓国風
@@ -64,6 +90,13 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI APIキー
 
 ## 最近の変更
+- 2025-11-28: 店舗オーナー向けB2B機能を追加
+  - store_ownersテーブルを追加（bcryptパスワードハッシュ、JWT認証）
+  - Stripeサブスクリプション連携（月額¥2,980）
+  - 店舗オーナーポータル（ログイン、登録、サブスクリプション、ダッシュボード）
+  - スポット・メニューのオーナー管理機能
+  - stripe-replit-syncによる自動データ同期
+  
 - 2025-11-28: サービス完成版をリリース
   - データベーススキーマとAPI実装
   - OpenAI Vision APIによる写真解析
