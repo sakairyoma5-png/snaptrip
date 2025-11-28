@@ -1,41 +1,55 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AestheticTagList, type AestheticType } from "@/components/AestheticTag";
-import { SpotCard, type Spot } from "@/components/SpotCard";
+import { SpotCard, type Spot as SpotType } from "@/components/SpotCard";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
 import { Settings, Heart, MapPin, Camera, Star, ChevronRight } from "lucide-react";
+import { getSpotImage } from "@/lib/api";
+import type { Spot } from "@shared/schema";
 
-import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
-import moodyCafe from "@assets/generated_images/moody_dark_café_interior.png";
 import botanicalCafe from "@assets/generated_images/botanical_bright_café_interior.png";
 
-// todo: remove mock functionality
+const DEMO_USER_ID = "demo-user";
+
 const mockUser = {
   name: "Yuki",
   avatar: "",
-  stats: {
-    visited: 24,
-    saved: 18,
-    photos: 42,
-  },
   favoriteAesthetics: ["korean" as const, "minimal" as const, "bright" as const],
 };
 
-const savedSpots: Spot[] = [
-  { id: "1", name: "カフェ・ブラン", image: koreanCafe, location: "渋谷区神宮前", aesthetics: ["korean", "minimal"], rating: 4.7, instagramScore: 92 },
-  { id: "2", name: "ダークルーム", image: moodyCafe, location: "目黒区中目黒", aesthetics: ["moody", "vintage"], rating: 4.5, instagramScore: 88 },
-  { id: "3", name: "グリーンハウス", image: botanicalCafe, location: "港区表参道", aesthetics: ["botanical", "bright"], rating: 4.8, instagramScore: 95 },
-];
-
-const visitedSpots: Spot[] = [
-  { id: "3", name: "グリーンハウス", image: botanicalCafe, location: "港区表参道", aesthetics: ["botanical", "bright"], rating: 4.8, instagramScore: 95 },
-];
+function mapSpotToCard(spot: Spot): SpotType {
+  return {
+    id: spot.id,
+    name: spot.name,
+    nameEn: spot.nameEn || undefined,
+    image: getSpotImage(spot),
+    location: spot.location,
+    aesthetics: (spot.aesthetics || []) as AestheticType[],
+    rating: spot.rating || 0,
+    instagramScore: spot.instagramScore || 0,
+    isNew: spot.isNew || false,
+  };
+}
 
 export function ProfilePage() {
-  const [selectedSpot, setSelectedSpot] = useState<Spot | null>(null);
+  const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
+
+  const { data: allSpots = [] } = useQuery<Spot[]>({
+    queryKey: ["/api/spots"],
+  });
+
+  const savedSpots = allSpots.slice(0, 3);
+  const visitedSpots = allSpots.slice(0, 1);
+
+  const stats = {
+    visited: visitedSpots.length,
+    saved: savedSpots.length,
+    photos: 42,
+  };
 
   const spotDetail = selectedSpot
     ? {
@@ -74,21 +88,21 @@ export function ProfilePage() {
             <div className="flex items-center justify-center gap-1 text-primary mb-1">
               <MapPin className="h-4 w-4" />
             </div>
-            <p className="text-2xl font-bold">{mockUser.stats.visited}</p>
+            <p className="text-2xl font-bold">{stats.visited}</p>
             <p className="text-xs text-muted-foreground">訪問済み</p>
           </Card>
           <Card className="p-3 text-center">
             <div className="flex items-center justify-center gap-1 text-primary mb-1">
               <Heart className="h-4 w-4" />
             </div>
-            <p className="text-2xl font-bold">{mockUser.stats.saved}</p>
+            <p className="text-2xl font-bold">{stats.saved}</p>
             <p className="text-xs text-muted-foreground">保存済み</p>
           </Card>
           <Card className="p-3 text-center">
             <div className="flex items-center justify-center gap-1 text-primary mb-1">
               <Camera className="h-4 w-4" />
             </div>
-            <p className="text-2xl font-bold">{mockUser.stats.photos}</p>
+            <p className="text-2xl font-bold">{stats.photos}</p>
             <p className="text-xs text-muted-foreground">写真</p>
           </Card>
         </div>
@@ -124,8 +138,8 @@ export function ProfilePage() {
               {savedSpots.map((spot) => (
                 <SpotCard
                   key={spot.id}
-                  spot={spot}
-                  onClick={() => setSelectedSpot(spot)}
+                  spot={mapSpotToCard(spot)}
+                  onClick={() => setSelectedSpot(mapSpotToCard(spot))}
                 />
               ))}
             </div>
@@ -137,8 +151,8 @@ export function ProfilePage() {
                 {visitedSpots.map((spot) => (
                   <SpotCard
                     key={spot.id}
-                    spot={spot}
-                    onClick={() => setSelectedSpot(spot)}
+                    spot={mapSpotToCard(spot)}
+                    onClick={() => setSelectedSpot(mapSpotToCard(spot))}
                   />
                 ))}
               </div>
