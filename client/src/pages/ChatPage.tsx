@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ChatInterface } from "@/components/ChatInterface";
+import { api } from "@/lib/api";
 import type { AestheticType } from "@/components/AestheticTag";
 
 interface ChatMessage {
@@ -19,18 +20,20 @@ interface ChatMessage {
   };
 }
 
-// todo: remove mock functionality
-const initialMessages: ChatMessage[] = [
-  {
-    id: "1",
-    role: "assistant",
-    content: "こんにちは！Snaptrip AIです。\n\n写真をアップロードするか、どんなカフェ・スポットを探しているか教えてください。あなたの好みにぴったりの場所を見つけます！",
-  },
-];
+function generateSessionId() {
+  return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+}
 
 export function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "1",
+      role: "assistant",
+      content: "こんにちは！Snaptrip AIです。\n\n写真をアップロードするか、どんなカフェ・スポットを探しているか教えてください。あなたの好みにぴったりの場所を見つけます！",
+    },
+  ]);
   const [isTyping, setIsTyping] = useState(false);
+  const [sessionId] = useState(() => generateSessionId());
 
   const handleSendMessage = async (content: string) => {
     const userMessage: ChatMessage = {
@@ -41,52 +44,36 @@ export function ChatPage() {
     setMessages((prev) => [...prev, userMessage]);
     setIsTyping(true);
 
-    // todo: remove mock functionality - simulate AI response
-    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const history = messages
+        .filter((m) => m.id !== "1")
+        .map((m) => ({ role: m.role, content: m.content }));
 
-    let aiResponse: ChatMessage;
+      const result = await api.ai.chat(content, sessionId, history);
 
-    if (content.includes("韓国") || content.includes("ホワイト") || content.includes("白")) {
-      aiResponse = {
+      const aiMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "韓国風のカフェですね！白を基調としたミニマルなデザインが特徴的な、インスタ映えするカフェをいくつかご紹介します。",
-        recommendations: [
-          { name: "カフェ・ブラン", location: "渋谷区神宮前", aesthetics: ["korean", "minimal"] },
-          { name: "ホワイトルーム", location: "目黒区中目黒", aesthetics: ["korean", "bright"] },
-          { name: "ミルクカフェ", location: "港区表参道", aesthetics: ["korean", "minimal"] },
-        ],
+        content: result.response,
+        recommendations: result.recommendations.length > 0 
+          ? result.recommendations.map(r => ({
+              ...r,
+              aesthetics: r.aesthetics as AestheticType[],
+            }))
+          : undefined,
       };
-    } else if (content.includes("ムーディ") || content.includes("暗") || content.includes("夜")) {
-      aiResponse = {
+      setMessages((prev) => [...prev, aiMessage]);
+    } catch (error) {
+      console.error("Chat error:", error);
+      const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "ムーディーな雰囲気のカフェをお探しですね。落ち着いた照明と温かみのある空間が特徴的なスポットをご紹介します。",
-        recommendations: [
-          { name: "ダークルーム", location: "目黒区中目黒", aesthetics: ["moody", "vintage"] },
-          { name: "ミッドナイト", location: "新宿区新宿", aesthetics: ["moody", "industrial"] },
-        ],
+        content: "申し訳ありません、エラーが発生しました。もう一度お試しください。",
       };
-    } else if (content.includes("自然") || content.includes("植物") || content.includes("グリーン")) {
-      aiResponse = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: "自然を感じられるボタニカルなカフェですね！緑に囲まれた癒しの空間をご紹介します。",
-        recommendations: [
-          { name: "グリーンハウス", location: "港区表参道", aesthetics: ["botanical", "bright"] },
-          { name: "フォレストカフェ", location: "世田谷区三軒茶屋", aesthetics: ["botanical", "zen"] },
-        ],
-      };
-    } else {
-      aiResponse = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: "なるほど！もう少し詳しく教えていただけますか？\n\n例えば：\n• どんな雰囲気が好きですか？（明るい/落ち着いた）\n• 好きなインテリアスタイルは？（韓国風/和風/インダストリアル）\n• 写真をアップロードして、好みを教えてもらうこともできます！",
-      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsTyping(false);
     }
-
-    setMessages((prev) => [...prev, aiResponse]);
-    setIsTyping(false);
   };
 
   const handleUploadPhoto = async (file: File) => {
@@ -101,35 +88,59 @@ export function ChatPage() {
     setMessages((prev) => [...prev, userMessage]);
     setIsTyping(true);
 
-    // todo: remove mock functionality - simulate AI analysis
-    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      
+      reader.onload = async () => {
+        const base64 = reader.result as string;
+        
+        try {
+          const result = await api.ai.analyzePhoto(base64);
 
-    const aiResponse: ChatMessage = {
-      id: (Date.now() + 1).toString(),
-      role: "assistant",
-      content: "写真を解析しました！あなたの好みがよくわかりました。",
-      analysisResult: {
-        aesthetics: ["korean", "minimal", "bright"],
-        mood: "穏やかでリラックスした雰囲気",
-        style: "ナチュラルモダン",
-      },
-    };
-    setMessages((prev) => [...prev, aiResponse]);
+          const analysisMessage: ChatMessage = {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: "写真を解析しました！あなたの好みがよくわかりました。",
+            analysisResult: {
+              aesthetics: result.analysis.aesthetics as AestheticType[],
+              mood: result.analysis.mood,
+              style: result.analysis.style,
+            },
+          };
+          setMessages((prev) => [...prev, analysisMessage]);
 
-    await new Promise((r) => setTimeout(r, 1000));
-
-    const recommendMessage: ChatMessage = {
-      id: (Date.now() + 2).toString(),
-      role: "assistant",
-      content: "この雰囲気にぴったりのスポットを見つけました！",
-      recommendations: [
-        { name: "カフェ・ブラン", location: "渋谷区神宮前", aesthetics: ["korean", "minimal"] },
-        { name: "グリーンハウス", location: "港区表参道", aesthetics: ["botanical", "bright"] },
-        { name: "禅カフェ", location: "文京区本郷", aesthetics: ["zen", "minimal"] },
-      ],
-    };
-    setMessages((prev) => [...prev, recommendMessage]);
-    setIsTyping(false);
+          if (result.recommendations.length > 0) {
+            setTimeout(() => {
+              const recommendMessage: ChatMessage = {
+                id: (Date.now() + 2).toString(),
+                role: "assistant",
+                content: "この雰囲気にぴったりのスポットを見つけました！",
+                recommendations: result.recommendations.map(r => ({
+                  name: r.name,
+                  location: r.location,
+                  aesthetics: ["korean", "minimal"] as AestheticType[],
+                })),
+              };
+              setMessages((prev) => [...prev, recommendMessage]);
+            }, 500);
+          }
+        } catch (error) {
+          console.error("Photo analysis error:", error);
+          const errorMessage: ChatMessage = {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: "写真の解析中にエラーが発生しました。もう一度お試しください。",
+          };
+          setMessages((prev) => [...prev, errorMessage]);
+        } finally {
+          setIsTyping(false);
+        }
+      };
+    } catch (error) {
+      console.error("Upload error:", error);
+      setIsTyping(false);
+    }
   };
 
   return (

@@ -1,65 +1,63 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FilterBar } from "@/components/FilterBar";
 import { SpotGrid } from "@/components/SpotGrid";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
-import type { Spot } from "@/components/SpotCard";
+import type { Spot as SpotType } from "@/components/SpotCard";
 import type { AestheticType } from "@/components/AestheticTag";
+import { getSpotImage } from "@/lib/api";
+import type { Spot } from "@shared/schema";
 
-import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
-import moodyCafe from "@assets/generated_images/moody_dark_café_interior.png";
 import botanicalCafe from "@assets/generated_images/botanical_bright_café_interior.png";
-import pastelCafe from "@assets/generated_images/pastel_pink_trendy_café.png";
-import industrialCafe from "@assets/generated_images/industrial_coffee_roastery.png";
-import zenCafe from "@assets/generated_images/japanese_zen_style_café.png";
 
-// todo: remove mock functionality
-const allSpots: Spot[] = [
-  { id: "1", name: "カフェ・ブラン", nameEn: "Café Blanc", image: koreanCafe, location: "渋谷区神宮前", aesthetics: ["korean", "minimal", "bright"], rating: 4.7, instagramScore: 92, isNew: true },
-  { id: "2", name: "ダークルーム", nameEn: "Dark Room", image: moodyCafe, location: "目黒区中目黒", aesthetics: ["moody", "vintage"], rating: 4.5, instagramScore: 88 },
-  { id: "3", name: "グリーンハウス", nameEn: "Green House", image: botanicalCafe, location: "港区表参道", aesthetics: ["botanical", "bright"], rating: 4.8, instagramScore: 95 },
-  { id: "4", name: "ピンクパレス", nameEn: "Pink Palace", image: pastelCafe, location: "渋谷区原宿", aesthetics: ["pastel", "korean"], rating: 4.6, instagramScore: 90, isNew: true },
-  { id: "5", name: "ファクトリー", nameEn: "The Factory", image: industrialCafe, location: "台東区蔵前", aesthetics: ["industrial", "vintage"], rating: 4.4, instagramScore: 85 },
-  { id: "6", name: "禅カフェ", nameEn: "Zen Café", image: zenCafe, location: "文京区本郷", aesthetics: ["zen", "minimal"], rating: 4.9, instagramScore: 94 },
-  { id: "7", name: "モーニングライト", nameEn: "Morning Light", image: koreanCafe, location: "世田谷区下北沢", aesthetics: ["bright", "minimal"], rating: 4.3, instagramScore: 82 },
-  { id: "8", name: "ミッドナイト", nameEn: "Midnight Café", image: moodyCafe, location: "新宿区新宿", aesthetics: ["moody", "industrial"], rating: 4.2, instagramScore: 80 },
-];
+function mapSpotToCard(spot: Spot): SpotType {
+  return {
+    id: spot.id,
+    name: spot.name,
+    nameEn: spot.nameEn || undefined,
+    image: getSpotImage(spot),
+    location: spot.location,
+    aesthetics: (spot.aesthetics || []) as AestheticType[],
+    rating: spot.rating || 0,
+    instagramScore: spot.instagramScore || 0,
+    isNew: spot.isNew || false,
+  };
+}
 
 export function DiscoverPage() {
-  const [spots, setSpots] = useState(allSpots);
-  const [selectedSpot, setSelectedSpot] = useState<Spot | null>(null);
+  const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<AestheticType[]>([]);
 
+  const { data: allSpots = [], isLoading } = useQuery<Spot[]>({
+    queryKey: ["/api/spots"],
+  });
+
+  const filteredSpots = allSpots.filter((spot) => {
+    let matches = true;
+    
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      matches = matches && (
+        spot.name.toLowerCase().includes(q) ||
+        (spot.nameEn?.toLowerCase().includes(q) || false) ||
+        spot.location.toLowerCase().includes(q)
+      );
+    }
+    
+    if (activeFilters.length > 0) {
+      matches = matches && (spot.aesthetics || []).some((a) => activeFilters.includes(a as AestheticType));
+    }
+    
+    return matches;
+  });
+
   const handleSearch = (query: string) => {
     setSearchQuery(query);
-    filterSpots(query, activeFilters);
   };
 
   const handleFilterChange = (filters: AestheticType[]) => {
     setActiveFilters(filters);
-    filterSpots(searchQuery, filters);
-  };
-
-  const filterSpots = (query: string, filters: AestheticType[]) => {
-    let result = allSpots;
-    
-    if (query) {
-      const q = query.toLowerCase();
-      result = result.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.nameEn?.toLowerCase().includes(q) ||
-          s.location.toLowerCase().includes(q)
-      );
-    }
-    
-    if (filters.length > 0) {
-      result = result.filter((s) =>
-        filters.some((f) => s.aesthetics.includes(f))
-      );
-    }
-    
-    setSpots(result);
   };
 
   const spotDetail = selectedSpot
@@ -82,7 +80,8 @@ export function DiscoverPage() {
       />
       
       <SpotGrid
-        spots={spots}
+        spots={filteredSpots.map(mapSpotToCard)}
+        loading={isLoading}
         onSpotClick={(spot) => setSelectedSpot(spot)}
       />
 
