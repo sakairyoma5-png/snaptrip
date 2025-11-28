@@ -1,14 +1,386 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { analyzePhoto, getChatResponse, getRecommendations } from "./ai";
-import { insertSpotSchema, insertMenuSchema } from "@shared/schema";
+import { insertSpotSchema, insertMenuSchema, insertStoreOwnerSchema } from "@shared/schema";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+
+const JWT_SECRET = process.env.SESSION_SECRET || "snaptrip-secret-key";
+
+interface AuthRequest extends Request {
+  ownerId?: string;
+}
+
+async function ownerAuth(req: AuthRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "認証が必要です" });
+  }
+
+  const token = authHeader.substring(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { ownerId: string };
+    const owner = await storage.getStoreOwner(decoded.ownerId);
+    if (!owner) {
+      return res.status(401).json({ error: "無効なトークン" });
+    }
+    req.ownerId = decoded.ownerId;
+    next();
+  } catch {
+    return res.status(401).json({ error: "無効なトークン" });
+  }
+}
+
+async function activeSubscriptionRequired(req: AuthRequest, res: Response, next: NextFunction) {
+  if (!req.ownerId) {
+    return res.status(401).json({ error: "認証が必要です" });
+  }
+  
+  const owner = await storage.getStoreOwner(req.ownerId);
+  if (!owner || owner.subscriptionStatus !== "active") {
+    return res.status(403).json({ error: "有効なサブスクリプションが必要です" });
+  }
+  next();
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // ===== Store Owner Auth API =====
+  
+  app.post("/api/owner/register", async (req, res) => {
+    try {
+      const schema = insertStoreOwnerSchema.extend({
+        email: z.string().email("有効なメールアドレスを入力してください"),
+        password: z.string().min(8, "パスワードは8文字以上必要です"),
+        displayName: z.string().min(1, "店舗名を入力してください"),
+      });
+      
+      const data = schema.parse(req.body);
+      
+      const existing = await storage.getStoreOwnerByEmail(data.email);
+      if (existing) {
+        return res.status(400).json({ error: "このメールアドレスは既に登録されています" });
+      }
+      
+      const hashedPassword = await bcrypt.hash(data.password, 10);
+      const owner = await storage.createStoreOwner({
+        ...data,
+        password: hashedPassword,
+      });
+      
+      const token = jwt.sign({ ownerId: owner.id }, JWT_SECRET, { expiresIn: "7d" });
+      
+      res.status(201).json({
+        owner: {
+          id: owner.id,
+          email: owner.email,
+          displayName: owner.displayName,
+          subscriptionStatus: owner.subscriptionStatus,
+        },
+        token,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Error registering owner:", error);
+      res.status(500).json({ error: "登録に失敗しました" });
+    }
+  });
+  
+  app.post("/api/owner/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ error: "メールアドレスとパスワードを入力してください" });
+      }
+      
+      const owner = await storage.getStoreOwnerByEmail(email);
+      if (!owner) {
+        return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
+      }
+      
+      const validPassword = await bcrypt.compare(password, owner.password);
+      if (!validPassword) {
+        return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
+      }
+      
+      const token = jwt.sign({ ownerId: owner.id }, JWT_SECRET, { expiresIn: "7d" });
+      
+      res.json({
+        owner: {
+          id: owner.id,
+          email: owner.email,
+          displayName: owner.displayName,
+          subscriptionStatus: owner.subscriptionStatus,
+        },
+        token,
+      });
+    } catch (error) {
+      console.error("Error logging in:", error);
+      res.status(500).json({ error: "ログインに失敗しました" });
+    }
+  });
+  
+  app.get("/api/owner/me", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const owner = await storage.getStoreOwner(req.ownerId!);
+      if (!owner) {
+        return res.status(404).json({ error: "オーナーが見つかりません" });
+      }
+      
+      res.json({
+        id: owner.id,
+        email: owner.email,
+        displayName: owner.displayName,
+        phone: owner.phone,
+        subscriptionStatus: owner.subscriptionStatus,
+        subscriptionEndDate: owner.subscriptionEndDate,
+      });
+    } catch (error) {
+      console.error("Error fetching owner:", error);
+      res.status(500).json({ error: "取得に失敗しました" });
+    }
+  });
+  
+  // ===== Stripe Subscription API =====
+  
+  app.get("/api/stripe/config", async (_req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting Stripe config:", error);
+      res.status(500).json({ error: "Stripe設定の取得に失敗しました" });
+    }
+  });
+  
+  app.get("/api/stripe/products", async (_req, res) => {
+    try {
+      const products = await storage.listStripeProductsWithPrices();
+      
+      const productsMap = new Map();
+      for (const row of products) {
+        if (!productsMap.has(row.product_id)) {
+          productsMap.set(row.product_id, {
+            id: row.product_id,
+            name: row.product_name,
+            description: row.product_description,
+            active: row.product_active,
+            prices: []
+          });
+        }
+        if (row.price_id) {
+          productsMap.get(row.product_id).prices.push({
+            id: row.price_id,
+            unit_amount: row.unit_amount,
+            currency: row.currency,
+            recurring: row.recurring,
+            active: row.price_active,
+          });
+        }
+      }
+      
+      res.json({ data: Array.from(productsMap.values()) });
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ error: "商品の取得に失敗しました" });
+    }
+  });
+  
+  app.post("/api/owner/checkout", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const { priceId } = req.body;
+      if (!priceId) {
+        return res.status(400).json({ error: "プランを選択してください" });
+      }
+      
+      const owner = await storage.getStoreOwner(req.ownerId!);
+      if (!owner) {
+        return res.status(404).json({ error: "オーナーが見つかりません" });
+      }
+      
+      const stripe = await getUncachableStripeClient();
+      
+      let customerId = owner.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: owner.email,
+          metadata: { ownerId: owner.id },
+        });
+        await storage.updateStoreOwnerStripe(owner.id, { stripeCustomerId: customer.id });
+        customerId = customer.id;
+      }
+      
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: "subscription",
+        success_url: `${baseUrl}/owner/dashboard?success=true`,
+        cancel_url: `${baseUrl}/owner/subscribe?canceled=true`,
+      });
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: "決済セッションの作成に失敗しました" });
+    }
+  });
+  
+  app.post("/api/owner/portal", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const owner = await storage.getStoreOwner(req.ownerId!);
+      if (!owner || !owner.stripeCustomerId) {
+        return res.status(400).json({ error: "サブスクリプション情報が見つかりません" });
+      }
+      
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      
+      const session = await stripe.billingPortal.sessions.create({
+        customer: owner.stripeCustomerId,
+        return_url: `${baseUrl}/owner/dashboard`,
+      });
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating portal session:", error);
+      res.status(500).json({ error: "ポータルセッションの作成に失敗しました" });
+    }
+  });
+  
+  // ===== Owner Dashboard API (Subscription Required) =====
+  
+  app.get("/api/owner/spots", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spots = await storage.getSpotsByOwner(req.ownerId!);
+      res.json(spots);
+    } catch (error) {
+      console.error("Error fetching owner spots:", error);
+      res.status(500).json({ error: "店舗の取得に失敗しました" });
+    }
+  });
+  
+  app.post("/api/owner/spots", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const data = insertSpotSchema.parse({
+        ...req.body,
+        ownerId: req.ownerId,
+      });
+      const spot = await storage.createSpot(data);
+      res.status(201).json(spot);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating spot:", error);
+      res.status(500).json({ error: "店舗の作成に失敗しました" });
+    }
+  });
+  
+  app.put("/api/owner/spots/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.getSpot(req.params.id);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      
+      const updated = await storage.updateSpot(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating spot:", error);
+      res.status(500).json({ error: "店舗の更新に失敗しました" });
+    }
+  });
+  
+  app.delete("/api/owner/spots/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.getSpot(req.params.id);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      
+      await storage.deleteSpot(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting spot:", error);
+      res.status(500).json({ error: "店舗の削除に失敗しました" });
+    }
+  });
+  
+  app.get("/api/owner/menus", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getMenusByOwner(req.ownerId!);
+      res.json(menus);
+    } catch (error) {
+      console.error("Error fetching owner menus:", error);
+      res.status(500).json({ error: "メニューの取得に失敗しました" });
+    }
+  });
+  
+  app.post("/api/owner/menus", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.getSpot(req.body.spotId);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(400).json({ error: "無効な店舗IDです" });
+      }
+      
+      const data = insertMenuSchema.parse({
+        ...req.body,
+        ownerId: req.ownerId,
+      });
+      const menu = await storage.createMenu(data);
+      res.status(201).json(menu);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating menu:", error);
+      res.status(500).json({ error: "メニューの作成に失敗しました" });
+    }
+  });
+  
+  app.put("/api/owner/menus/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getMenusByOwner(req.ownerId!);
+      const menu = menus.find(m => m.id === req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      
+      const updated = await storage.updateMenu(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating menu:", error);
+      res.status(500).json({ error: "メニューの更新に失敗しました" });
+    }
+  });
+  
+  app.delete("/api/owner/menus/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getMenusByOwner(req.ownerId!);
+      const menu = menus.find(m => m.id === req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      
+      await storage.deleteMenu(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting menu:", error);
+      res.status(500).json({ error: "メニューの削除に失敗しました" });
+    }
+  });
   
   // ===== Spots API =====
   
@@ -142,8 +514,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Image data required" });
       }
       
-      const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
-      const analysis = await analyzePhoto(base64Data);
+      const analysis = await analyzePhoto(image);
       
       const allSpots = await storage.getSpots();
       const recommendations = await getRecommendations(
@@ -195,7 +566,6 @@ export async function registerRoutes(
       
       let recommendations: { name: string; location: string; aesthetics: string[] }[] = [];
       
-      const aestheticKeywords = ["韓国", "ムーディ", "明るい", "植物", "和風", "ミニマル", "パステル", "ヴィンテージ", "インダストリアル"];
       const matchedAesthetics: string[] = [];
       
       if (message.includes("韓国") || message.includes("ホワイト")) matchedAesthetics.push("korean");

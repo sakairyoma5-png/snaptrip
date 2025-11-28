@@ -10,11 +10,15 @@ import { HomePage } from "@/pages/HomePage";
 import { DiscoverPage } from "@/pages/DiscoverPage";
 import { ChatPage } from "@/pages/ChatPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { OwnerLoginPage } from "@/pages/OwnerLoginPage";
+import { OwnerRegisterPage } from "@/pages/OwnerRegisterPage";
+import { OwnerSubscribePage } from "@/pages/OwnerSubscribePage";
+import { OwnerDashboardPage } from "@/pages/OwnerDashboardPage";
 import NotFound from "@/pages/not-found";
 
 type NavItem = "home" | "discover" | "chat" | "profile";
 
-function Router() {
+function UserRouter() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
@@ -26,9 +30,23 @@ function Router() {
   );
 }
 
+function OwnerRouter() {
+  return (
+    <Switch>
+      <Route path="/owner/login" component={OwnerLoginPage} />
+      <Route path="/owner/register" component={OwnerRegisterPage} />
+      <Route path="/owner/subscribe" component={OwnerSubscribePage} />
+      <Route path="/owner/dashboard" component={OwnerDashboardPage} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
 function AppLayout() {
   const [location, setLocation] = useLocation();
   const [activeNav, setActiveNav] = useState<NavItem>("home");
+
+  const isOwnerRoute = location.startsWith("/owner");
 
   useEffect(() => {
     const pathToNav: Record<string, NavItem> = {
@@ -51,11 +69,15 @@ function AppLayout() {
     setActiveNav(item);
   };
 
+  if (isOwnerRoute) {
+    return <OwnerRouter />;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main>
-        <Router />
+        <UserRouter />
       </main>
       <BottomNav active={activeNav} onNavigate={handleNavigate} />
     </div>
