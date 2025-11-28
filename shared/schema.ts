@@ -13,8 +13,22 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const storeOwners = pgTable("store_owners", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  displayName: text("display_name").notNull(),
+  phone: text("phone"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  subscriptionStatus: text("subscription_status").default("inactive"),
+  subscriptionEndDate: timestamp("subscription_end_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const spots = pgTable("spots", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").references(() => storeOwners.id),
   name: text("name").notNull(),
   nameEn: text("name_en"),
   description: text("description"),
@@ -35,6 +49,7 @@ export const spots = pgTable("spots", {
 export const menus = pgTable("menus", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   spotId: varchar("spot_id").notNull().references(() => spots.id),
+  ownerId: varchar("owner_id").references(() => storeOwners.id),
   name: text("name").notNull(),
   description: text("description"),
   imageUrl: text("image_url").notNull(),
@@ -76,6 +91,13 @@ export const insertUserSchema = createInsertSchema(users).pick({
   displayName: true,
 });
 
+export const insertStoreOwnerSchema = createInsertSchema(storeOwners).pick({
+  email: true,
+  password: true,
+  displayName: true,
+  phone: true,
+});
+
 export const insertSpotSchema = createInsertSchema(spots).omit({
   id: true,
   createdAt: true,
@@ -103,6 +125,8 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type InsertStoreOwner = z.infer<typeof insertStoreOwnerSchema>;
+export type StoreOwner = typeof storeOwners.$inferSelect;
 export type InsertSpot = z.infer<typeof insertSpotSchema>;
 export type Spot = typeof spots.$inferSelect;
 export type InsertMenu = z.infer<typeof insertMenuSchema>;
@@ -122,3 +146,6 @@ export type AestheticType = typeof aestheticTypes[number];
 
 export const menuCategories = ["drink", "dessert", "food"] as const;
 export type MenuCategory = typeof menuCategories[number];
+
+export const subscriptionStatusTypes = ["active", "inactive", "canceled", "past_due"] as const;
+export type SubscriptionStatus = typeof subscriptionStatusTypes[number];

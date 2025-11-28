@@ -5,10 +5,11 @@ import {
   type SavedSpot, type InsertSavedSpot,
   type VisitedSpot, type InsertVisitedSpot,
   type ChatMessage, type InsertChatMessage,
-  users, spots, menus, savedSpots, visitedSpots, chatMessages
+  type StoreOwner, type InsertStoreOwner,
+  users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, ilike, or, inArray } from "drizzle-orm";
+import { eq, desc, and, ilike, or, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -16,19 +17,29 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUserAesthetics(userId: string, aesthetics: string[]): Promise<User | undefined>;
 
+  getStoreOwner(id: string): Promise<StoreOwner | undefined>;
+  getStoreOwnerByEmail(email: string): Promise<StoreOwner | undefined>;
+  createStoreOwner(owner: InsertStoreOwner): Promise<StoreOwner>;
+  updateStoreOwnerStripe(id: string, data: { stripeCustomerId?: string; stripeSubscriptionId?: string; subscriptionStatus?: string; subscriptionEndDate?: Date | null }): Promise<StoreOwner | undefined>;
+
   getSpots(): Promise<Spot[]>;
   getSpot(id: string): Promise<Spot | undefined>;
+  getSpotsByOwner(ownerId: string): Promise<Spot[]>;
   getSpotsByAesthetics(aesthetics: string[]): Promise<Spot[]>;
   searchSpots(query: string): Promise<Spot[]>;
   getTrendingSpots(limit?: number): Promise<Spot[]>;
   getNewSpots(limit?: number): Promise<Spot[]>;
   createSpot(spot: InsertSpot): Promise<Spot>;
   updateSpot(id: string, spot: Partial<InsertSpot>): Promise<Spot | undefined>;
+  deleteSpot(id: string): Promise<void>;
 
   getMenus(): Promise<Menu[]>;
   getMenusBySpot(spotId: string): Promise<Menu[]>;
+  getMenusByOwner(ownerId: string): Promise<Menu[]>;
   getTrendingMenus(limit?: number): Promise<Menu[]>;
   createMenu(menu: InsertMenu): Promise<Menu>;
+  updateMenu(id: string, menu: Partial<InsertMenu>): Promise<Menu | undefined>;
+  deleteMenu(id: string): Promise<void>;
 
   getSavedSpots(userId: string): Promise<Spot[]>;
   saveSpot(data: InsertSavedSpot): Promise<SavedSpot>;
@@ -40,6 +51,10 @@ export interface IStorage {
 
   getChatHistory(sessionId: string): Promise<ChatMessage[]>;
   saveChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
+
+  getStripeProduct(productId: string): Promise<any>;
+  getStripeSubscription(subscriptionId: string): Promise<any>;
+  listStripeProductsWithPrices(): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -67,6 +82,26 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getStoreOwner(id: string): Promise<StoreOwner | undefined> {
+    const [owner] = await db.select().from(storeOwners).where(eq(storeOwners.id, id));
+    return owner;
+  }
+
+  async getStoreOwnerByEmail(email: string): Promise<StoreOwner | undefined> {
+    const [owner] = await db.select().from(storeOwners).where(eq(storeOwners.email, email));
+    return owner;
+  }
+
+  async createStoreOwner(owner: InsertStoreOwner): Promise<StoreOwner> {
+    const [created] = await db.insert(storeOwners).values(owner).returning();
+    return created;
+  }
+
+  async updateStoreOwnerStripe(id: string, data: { stripeCustomerId?: string; stripeSubscriptionId?: string; subscriptionStatus?: string; subscriptionEndDate?: Date | null }): Promise<StoreOwner | undefined> {
+    const [updated] = await db.update(storeOwners).set(data).where(eq(storeOwners.id, id)).returning();
+    return updated;
+  }
+
   async getSpots(): Promise<Spot[]> {
     return db.select().from(spots).orderBy(desc(spots.instagramScore));
   }
@@ -74,6 +109,10 @@ export class DatabaseStorage implements IStorage {
   async getSpot(id: string): Promise<Spot | undefined> {
     const [spot] = await db.select().from(spots).where(eq(spots.id, id));
     return spot;
+  }
+
+  async getSpotsByOwner(ownerId: string): Promise<Spot[]> {
+    return db.select().from(spots).where(eq(spots.ownerId, ownerId)).orderBy(desc(spots.createdAt));
   }
 
   async getSpotsByAesthetics(aesthetics: string[]): Promise<Spot[]> {
@@ -118,12 +157,21 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async deleteSpot(id: string): Promise<void> {
+    await db.delete(menus).where(eq(menus.spotId, id));
+    await db.delete(spots).where(eq(spots.id, id));
+  }
+
   async getMenus(): Promise<Menu[]> {
     return db.select().from(menus).orderBy(desc(menus.createdAt));
   }
 
   async getMenusBySpot(spotId: string): Promise<Menu[]> {
     return db.select().from(menus).where(eq(menus.spotId, spotId));
+  }
+
+  async getMenusByOwner(ownerId: string): Promise<Menu[]> {
+    return db.select().from(menus).where(eq(menus.ownerId, ownerId)).orderBy(desc(menus.createdAt));
   }
 
   async getTrendingMenus(limit = 10): Promise<Menu[]> {
@@ -136,6 +184,15 @@ export class DatabaseStorage implements IStorage {
   async createMenu(menu: InsertMenu): Promise<Menu> {
     const [created] = await db.insert(menus).values(menu).returning();
     return created;
+  }
+
+  async updateMenu(id: string, menu: Partial<InsertMenu>): Promise<Menu | undefined> {
+    const [updated] = await db.update(menus).set(menu).where(eq(menus.id, id)).returning();
+    return updated;
+  }
+
+  async deleteMenu(id: string): Promise<void> {
+    await db.delete(menus).where(eq(menus.id, id));
   }
 
   async getSavedSpots(userId: string): Promise<Spot[]> {
@@ -184,6 +241,43 @@ export class DatabaseStorage implements IStorage {
   async saveChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
     const [saved] = await db.insert(chatMessages).values(message).returning();
     return saved;
+  }
+
+  async getStripeProduct(productId: string): Promise<any> {
+    const result = await db.execute(
+      sql`SELECT * FROM stripe.products WHERE id = ${productId}`
+    );
+    return result.rows[0] || null;
+  }
+
+  async getStripeSubscription(subscriptionId: string): Promise<any> {
+    const result = await db.execute(
+      sql`SELECT * FROM stripe.subscriptions WHERE id = ${subscriptionId}`
+    );
+    return result.rows[0] || null;
+  }
+
+  async listStripeProductsWithPrices(): Promise<any[]> {
+    const result = await db.execute(
+      sql`
+        SELECT 
+          p.id as product_id,
+          p.name as product_name,
+          p.description as product_description,
+          p.active as product_active,
+          p.metadata as product_metadata,
+          pr.id as price_id,
+          pr.unit_amount,
+          pr.currency,
+          pr.recurring,
+          pr.active as price_active
+        FROM stripe.products p
+        LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = true
+        ORDER BY p.id, pr.unit_amount
+      `
+    );
+    return result.rows;
   }
 }
 

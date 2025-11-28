@@ -1,6 +1,7 @@
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
-import { Sparkles, Bell } from "lucide-react";
+import { Sparkles, Bell, Store } from "lucide-react";
 
 interface HeaderProps {
   showNotifications?: boolean;
@@ -18,6 +19,12 @@ export function Header({ showNotifications = true }: HeaderProps) {
         </div>
 
         <div className="flex items-center gap-1">
+          <Link href="/owner/login">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-xs" data-testid="button-owner-portal">
+              <Store className="h-4 w-4" />
+              <span className="hidden sm:inline">店舗オーナー</span>
+            </Button>
+          </Link>
           {showNotifications && (
             <Button variant="ghost" size="icon" data-testid="button-notifications">
               <Bell className="h-5 w-5" />
