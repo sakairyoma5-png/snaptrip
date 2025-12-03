@@ -29,6 +29,7 @@ export interface IStorage {
   searchSpots(query: string): Promise<Spot[]>;
   getTrendingSpots(limit?: number): Promise<Spot[]>;
   getNewSpots(limit?: number): Promise<Spot[]>;
+  getSpotRankingByWeeklyFavorites(limit?: number): Promise<{ spot: Spot; favoriteCount: number }[]>;
   createSpot(spot: InsertSpot): Promise<Spot>;
   updateSpot(id: string, spot: Partial<InsertSpot>): Promise<Spot | undefined>;
   deleteSpot(id: string): Promise<void>;
@@ -145,6 +146,39 @@ export class DatabaseStorage implements IStorage {
       .where(eq(spots.isNew, true))
       .orderBy(desc(spots.createdAt))
       .limit(limit);
+  }
+
+  async getSpotRankingByWeeklyFavorites(limit = 10): Promise<{ spot: Spot; favoriteCount: number }[]> {
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+    const result = await db
+      .select({
+        spotId: savedSpots.spotId,
+        count: sql<number>`count(*)::int`.as('count'),
+      })
+      .from(savedSpots)
+      .where(sql`${savedSpots.createdAt} >= ${oneWeekAgo}`)
+      .groupBy(savedSpots.spotId)
+      .orderBy(sql`count(*) desc`)
+      .limit(limit);
+
+    if (result.length === 0) {
+      const topSpots = await db.select().from(spots).orderBy(desc(spots.instagramScore)).limit(limit);
+      return topSpots.map(spot => ({ spot, favoriteCount: 0 }));
+    }
+
+    const spotIds = result.map(r => r.spotId);
+    const rankedSpots = await db.select().from(spots).where(inArray(spots.id, spotIds));
+
+    const spotMap = new Map(rankedSpots.map(s => [s.id, s]));
+    
+    return result
+      .filter(r => spotMap.has(r.spotId))
+      .map(r => ({
+        spot: spotMap.get(r.spotId)!,
+        favoriteCount: r.count,
+      }));
   }
 
   async createSpot(spot: InsertSpot): Promise<Spot> {
