@@ -50,7 +50,12 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `GET /api/spots` - スポット一覧
 - `GET /api/spots?trending=true` - トレンドスポット
 - `GET /api/spots?new=true` - 新着スポット
+- `GET /api/spots?search=query` - スポット検索
 - `GET /api/spots?aesthetics=korean,minimal` - 美的フィルター
+- `GET /api/menus` - メニュー一覧
+- `GET /api/menus?new=true` - 新着メニュー
+- `GET /api/menus?search=query` - メニュー検索
+- `GET /api/ranking/spots` - スポットランキング（週間お気に入り数順）
 - `GET /api/ranking/menus` - メニューランキング
 - `POST /api/analyze-photo` - 写真解析
 - `POST /api/chat` - AIチャット
@@ -90,6 +95,12 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI APIキー
 
 ## 最近の変更
+- 2025-12-03: ホームページに新着メニューとメニュー検索を追加
+  - 新着メニューセクションを追加（isNew: trueのメニューを表示）
+  - メニュー検索機能を追加（名前・説明・カテゴリで検索）
+  - スポット検索結果とメニュー検索結果を同時に表示
+  - 週間お気に入り数でのスポットランキング機能
+
 - 2025-11-28: 店舗オーナー向けB2B機能を追加
   - store_ownersテーブルを追加（bcryptパスワードハッシュ、JWT認証）
   - Stripeサブスクリプション連携（月額¥2,980）
