@@ -73,9 +73,27 @@ export const api = {
   },
   
   menus: {
+    getAll: async (): Promise<Menu[]> => {
+      const res = await fetch("/api/menus");
+      if (!res.ok) throw new Error("Failed to fetch menus");
+      return res.json();
+    },
+    
     getTrending: async (): Promise<MenuWithCafe[]> => {
       const res = await fetch("/api/ranking/menus");
       if (!res.ok) throw new Error("Failed to fetch trending menus");
+      return res.json();
+    },
+    
+    getNew: async (): Promise<Menu[]> => {
+      const res = await fetch("/api/menus?new=true");
+      if (!res.ok) throw new Error("Failed to fetch new menus");
+      return res.json();
+    },
+    
+    search: async (query: string): Promise<Menu[]> => {
+      const res = await fetch(`/api/menus?search=${encodeURIComponent(query)}`);
+      if (!res.ok) throw new Error("Failed to search menus");
       return res.json();
     },
     
