@@ -1,4 +1,5 @@
-import { Link } from "wouter";
+import { useState, useEffect } from "react";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,16 +14,85 @@ import { Sparkles, Bell, Store, User, LogOut } from "lucide-react";
 import { useUser } from "@/App";
 import { useToast } from "@/hooks/use-toast";
 
+interface UserData {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
 interface HeaderProps {
   showNotifications?: boolean;
 }
 
 export function Header({ showNotifications = true }: HeaderProps) {
-  const { user, logout } = useUser();
+  const { logout } = useUser();
   const { toast } = useToast();
+  const [location] = useLocation();
+  const [renderKey, setRenderKey] = useState(0);
+  const [user, setUser] = useState<UserData | null>(() => {
+    const userData = localStorage.getItem("userData");
+    const token = localStorage.getItem("userToken");
+    if (userData && token) {
+      try {
+        return JSON.parse(userData);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    const checkUser = () => {
+      const userData = localStorage.getItem("userData");
+      const token = localStorage.getItem("userToken");
+      if (userData && token) {
+        try {
+          setUser(JSON.parse(userData));
+        } catch {
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
+    };
+
+    checkUser();
+
+    const handleUserChange = () => {
+      checkUser();
+      setRenderKey(k => k + 1);
+    };
+    window.addEventListener("user-state-changed", handleUserChange);
+    window.addEventListener("storage", handleUserChange);
+
+    return () => {
+      window.removeEventListener("user-state-changed", handleUserChange);
+      window.removeEventListener("storage", handleUserChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const userData = localStorage.getItem("userData");
+    const token = localStorage.getItem("userToken");
+    if (userData && token) {
+      try {
+        setUser(JSON.parse(userData));
+      } catch {
+        setUser(null);
+      }
+    } else {
+      setUser(null);
+    }
+  }, [location]);
 
   const handleLogout = () => {
+    localStorage.removeItem("userToken");
+    localStorage.removeItem("userData");
     logout();
+    setUser(null);
+    setRenderKey(k => k + 1);
     toast({
       title: "ログアウトしました",
       description: "またのご利用をお待ちしています",

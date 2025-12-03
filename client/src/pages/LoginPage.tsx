@@ -42,6 +42,7 @@ export function LoginPage() {
       localStorage.setItem("userToken", data.token);
       localStorage.setItem("userData", JSON.stringify(data.user));
       setUser(data.user);
+      window.dispatchEvent(new Event("user-state-changed"));
 
       toast({
         title: "ログイン成功",
@@ -84,6 +85,7 @@ export function LoginPage() {
       localStorage.setItem("userToken", data.token);
       localStorage.setItem("userData", JSON.stringify(data.user));
       setUser(data.user);
+      window.dispatchEvent(new Event("user-state-changed"));
 
       toast({
         title: "登録成功",
