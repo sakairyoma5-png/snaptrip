@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, createContext, useContext } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -10,13 +10,37 @@ import { HomePage } from "@/pages/HomePage";
 import { DiscoverPage } from "@/pages/DiscoverPage";
 import { ChatPage } from "@/pages/ChatPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { LoginPage } from "@/pages/LoginPage";
 import { OwnerLoginPage } from "@/pages/OwnerLoginPage";
 import { OwnerRegisterPage } from "@/pages/OwnerRegisterPage";
 import { OwnerSubscribePage } from "@/pages/OwnerSubscribePage";
 import { OwnerDashboardPage } from "@/pages/OwnerDashboardPage";
 import NotFound from "@/pages/not-found";
 
+interface UserData {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+interface UserContextType {
+  user: UserData | null;
+  setUser: (user: UserData | null) => void;
+  logout: () => void;
+}
+
+export const UserContext = createContext<UserContextType>({
+  user: null,
+  setUser: () => {},
+  logout: () => {},
+});
+
 type NavItem = "home" | "discover" | "chat" | "profile";
+
+export function useUser() {
+  return useContext(UserContext);
+}
 
 function UserRouter() {
   return (
@@ -25,6 +49,7 @@ function UserRouter() {
       <Route path="/discover" component={DiscoverPage} />
       <Route path="/chat" component={ChatPage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/login" component={LoginPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -85,6 +110,8 @@ function AppLayout() {
 }
 
 function App() {
+  const [user, setUser] = useState<UserData | null>(null);
+
   useEffect(() => {
     const stored = localStorage.getItem("snaptrip-theme");
     if (stored === "dark") {
@@ -94,11 +121,32 @@ function App() {
     }
   }, []);
 
+  useEffect(() => {
+    const userData = localStorage.getItem("userData");
+    const token = localStorage.getItem("userToken");
+    if (userData && token) {
+      try {
+        setUser(JSON.parse(userData));
+      } catch {
+        localStorage.removeItem("userData");
+        localStorage.removeItem("userToken");
+      }
+    }
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("userToken");
+    localStorage.removeItem("userData");
+    setUser(null);
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <AppLayout />
+        <UserContext.Provider value={{ user, setUser, logout }}>
+          <Toaster />
+          <AppLayout />
+        </UserContext.Provider>
       </TooltipProvider>
     </QueryClientProvider>
   );
