@@ -446,13 +446,17 @@ export async function registerRoutes(
   
   app.get("/api/menus", async (req, res) => {
     try {
-      const { spotId, trending } = req.query;
+      const { spotId, trending, new: isNew, search } = req.query;
       
       let menus;
-      if (spotId && typeof spotId === "string") {
+      if (search && typeof search === "string") {
+        menus = await storage.searchMenus(search);
+      } else if (spotId && typeof spotId === "string") {
         menus = await storage.getMenusBySpot(spotId);
       } else if (trending === "true") {
         menus = await storage.getTrendingMenus(10);
+      } else if (isNew === "true") {
+        menus = await storage.getNewMenus(10);
       } else {
         menus = await storage.getMenus();
       }
