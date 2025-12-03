@@ -64,6 +64,16 @@ export function HomePage() {
     queryFn: () => api.ranking.getMenus(),
   });
 
+  const { data: newMenus = [] } = useQuery({
+    queryKey: ["/api/menus", { new: true }],
+    queryFn: () => api.menus.getNew(),
+  });
+
+  const { data: allMenus = [] } = useQuery<Menu[]>({
+    queryKey: ["/api/menus"],
+    queryFn: () => api.menus.getAll(),
+  });
+
   const filteredSpots = allSpots.filter((spot) => {
     let matches = true;
     
@@ -81,6 +91,16 @@ export function HomePage() {
     }
     
     return matches;
+  });
+
+  const filteredMenus = allMenus.filter((menu) => {
+    if (!searchQuery) return false;
+    const q = searchQuery.toLowerCase();
+    return (
+      menu.name.toLowerCase().includes(q) ||
+      (menu.description?.toLowerCase().includes(q) || false) ||
+      menu.category.toLowerCase().includes(q)
+    );
   });
 
   const handleSearch = (query: string) => {
@@ -103,10 +123,32 @@ export function HomePage() {
       }
     : null;
 
-  const menuItems = trendingMenus.map((menu, index) => ({
+  const menuItems = trendingMenus.map((menu) => ({
     id: menu.id,
     name: menu.name,
     cafeName: menu.cafeName || "Unknown",
+    image: getMenuImage(menu.imageUrl),
+    price: menu.price,
+    category: menu.category as "drink" | "dessert" | "food",
+    isNew: menu.isNew || false,
+    isTrending: menu.isTrending || false,
+  }));
+
+  const newMenuItems = newMenus.map((menu) => ({
+    id: menu.id,
+    name: menu.name,
+    cafeName: "",
+    image: getMenuImage(menu.imageUrl),
+    price: menu.price,
+    category: menu.category as "drink" | "dessert" | "food",
+    isNew: true,
+    isTrending: menu.isTrending || false,
+  }));
+
+  const searchedMenuItems = filteredMenus.map((menu) => ({
+    id: menu.id,
+    name: menu.name,
+    cafeName: "",
     image: getMenuImage(menu.imageUrl),
     price: menu.price,
     category: menu.category as "drink" | "dessert" | "food",
@@ -146,6 +188,12 @@ export function HomePage() {
         />
 
         <MenuRankingSection
+          title="新着メニュー"
+          items={newMenuItems}
+          onItemClick={(item) => console.log("New menu clicked:", item.name)}
+        />
+
+        <MenuRankingSection
           title="人気メニューランキング"
           items={menuItems}
           onItemClick={(item) => console.log("Menu clicked:", item.name)}
@@ -157,6 +205,16 @@ export function HomePage() {
           onSearch={handleSearch}
           onFilterChange={handleFilterChange}
         />
+
+        {searchQuery && searchedMenuItems.length > 0 && (
+          <div className="px-4 mb-6">
+            <MenuRankingSection
+              title={`メニュー検索結果 (${searchedMenuItems.length}件)`}
+              items={searchedMenuItems}
+              onItemClick={(item) => console.log("Menu clicked:", item.name)}
+            />
+          </div>
+        )}
 
         <SpotGrid
           spots={filteredSpots.map(mapSpotToCard)}
