@@ -7,10 +7,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { User, ArrowLeft } from "lucide-react";
+import { useUser } from "@/App";
 
 export function LoginPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { setUser } = useUser();
   const [isLoading, setIsLoading] = useState(false);
   
   const [loginUsername, setLoginUsername] = useState("");
@@ -39,6 +41,7 @@ export function LoginPage() {
 
       localStorage.setItem("userToken", data.token);
       localStorage.setItem("userData", JSON.stringify(data.user));
+      setUser(data.user);
 
       toast({
         title: "ログイン成功",
@@ -80,6 +83,7 @@ export function LoginPage() {
 
       localStorage.setItem("userToken", data.token);
       localStorage.setItem("userData", JSON.stringify(data.user));
+      setUser(data.user);
 
       toast({
         title: "登録成功",
