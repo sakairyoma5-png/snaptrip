@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AestheticTagList, type AestheticType } from "./AestheticTag";
-import { MapPin, Star, Heart, Share2, Navigation, Clock, Camera, UtensilsCrossed } from "lucide-react";
+import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Menu } from "@shared/schema";
@@ -191,9 +191,8 @@ export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }
             )}
 
             <div className="flex gap-2 pt-2">
-              <Button className="flex-1" data-testid="button-navigate">
-                <Navigation className="h-4 w-4 mr-2" />
-                ナビ
+              <Button className="flex-1" onClick={onClose} data-testid="button-close">
+                閉じる
               </Button>
               <Button variant="outline" className="flex-1" data-testid="button-save">
                 <Heart className="h-4 w-4 mr-2" />
