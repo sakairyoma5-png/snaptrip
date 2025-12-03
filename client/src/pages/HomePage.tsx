@@ -134,10 +134,15 @@ export function HomePage() {
     isTrending: menu.isTrending || false,
   }));
 
+  const getSpotNameById = (spotId: string) => {
+    const spot = allSpots.find(s => s.id === spotId);
+    return spot?.name || "";
+  };
+
   const newMenuItems = newMenus.map((menu) => ({
     id: menu.id,
     name: menu.name,
-    cafeName: "",
+    cafeName: getSpotNameById(menu.spotId),
     image: getMenuImage(menu.imageUrl),
     price: menu.price,
     category: menu.category as "drink" | "dessert" | "food",
@@ -148,7 +153,7 @@ export function HomePage() {
   const searchedMenuItems = filteredMenus.map((menu) => ({
     id: menu.id,
     name: menu.name,
-    cafeName: "",
+    cafeName: getSpotNameById(menu.spotId),
     image: getMenuImage(menu.imageUrl),
     price: menu.price,
     category: menu.category as "drink" | "dessert" | "food",
@@ -216,11 +221,31 @@ export function HomePage() {
           </div>
         )}
 
-        <SpotGrid
-          spots={filteredSpots.map(mapSpotToCard)}
-          loading={spotsLoading}
-          onSpotClick={(spot) => setSelectedSpot(spot)}
-        />
+        {searchQuery && (
+          <div className="px-4 mb-2">
+            <h3 className="text-lg font-semibold text-foreground">
+              スポット検索結果 ({filteredSpots.length}件)
+            </h3>
+          </div>
+        )}
+
+        {filteredSpots.length > 0 ? (
+          <SpotGrid
+            spots={filteredSpots.map(mapSpotToCard)}
+            loading={spotsLoading}
+            onSpotClick={(spot) => setSelectedSpot(spot)}
+          />
+        ) : searchQuery ? (
+          <div className="px-4 py-8 text-center text-muted-foreground">
+            <p>該当するスポットが見つかりませんでした</p>
+          </div>
+        ) : (
+          <SpotGrid
+            spots={filteredSpots.map(mapSpotToCard)}
+            loading={spotsLoading}
+            onSpotClick={(spot) => setSelectedSpot(spot)}
+          />
+        )}
       </div>
 
       <UploadModal
