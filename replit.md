@@ -60,6 +60,11 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `POST /api/analyze-photo` - 写真解析
 - `POST /api/chat` - AIチャット
 
+### 一般ユーザー認証API
+- `POST /api/user/register` - ユーザー登録
+- `POST /api/user/login` - ユーザーログイン
+- `GET /api/user/me` - ログイン中ユーザー情報取得（要認証）
+
 ### 店舗オーナー向けAPI
 - `POST /api/owner/register` - オーナー登録
 - `POST /api/owner/login` - オーナーログイン
@@ -95,6 +100,13 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI APIキー
 
 ## 最近の変更
+- 2025-12-03: 一般ユーザー認証機能を追加
+  - ユーザー登録・ログイン・ログアウト機能
+  - ヘッダーにユーザーアバターメニュー（ログイン中）/ ログインボタン表示
+  - JWT認証（7日間有効）
+  - LocalStorageイベントでのステート同期
+  - /loginページでタブ切り替え形式のUI
+
 - 2025-12-03: ホームページに新着メニューとメニュー検索を追加
   - 新着メニューセクションを追加（isNew: trueのメニューを表示）
   - メニュー検索機能を追加（名前・説明・カテゴリで検索）
