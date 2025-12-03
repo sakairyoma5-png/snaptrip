@@ -38,6 +38,8 @@ export interface IStorage {
   getMenusBySpot(spotId: string): Promise<Menu[]>;
   getMenusByOwner(ownerId: string): Promise<Menu[]>;
   getTrendingMenus(limit?: number): Promise<Menu[]>;
+  getNewMenus(limit?: number): Promise<Menu[]>;
+  searchMenus(query: string): Promise<Menu[]>;
   createMenu(menu: InsertMenu): Promise<Menu>;
   updateMenu(id: string, menu: Partial<InsertMenu>): Promise<Menu | undefined>;
   deleteMenu(id: string): Promise<void>;
@@ -213,6 +215,26 @@ export class DatabaseStorage implements IStorage {
       .where(eq(menus.isTrending, true))
       .orderBy(desc(menus.createdAt))
       .limit(limit);
+  }
+
+  async getNewMenus(limit = 10): Promise<Menu[]> {
+    return db.select().from(menus)
+      .where(eq(menus.isNew, true))
+      .orderBy(desc(menus.createdAt))
+      .limit(limit);
+  }
+
+  async searchMenus(query: string): Promise<Menu[]> {
+    const searchPattern = `%${query}%`;
+    return db.select().from(menus)
+      .where(
+        or(
+          ilike(menus.name, searchPattern),
+          ilike(menus.description, searchPattern),
+          ilike(menus.category, searchPattern)
+        )
+      )
+      .orderBy(desc(menus.createdAt));
   }
 
   async createMenu(menu: InsertMenu): Promise<Menu> {
