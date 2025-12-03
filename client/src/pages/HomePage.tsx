@@ -173,7 +173,7 @@ export function HomePage() {
 
       <div className="py-6 space-y-6">
         <RankingSection
-          title="今週の映えランキング"
+          title="今週のランキング"
           icon="trending"
           items={trendingSpots.map(mapSpotToRanking)}
           onItemClick={(item) => {
