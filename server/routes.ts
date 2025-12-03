@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { analyzePhoto, getChatResponse, getRecommendations } from "./ai";
-import { insertSpotSchema, insertMenuSchema, insertStoreOwnerSchema } from "@shared/schema";
+import { insertSpotSchema, insertMenuSchema, insertStoreOwnerSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -18,6 +18,7 @@ const JWT_SECRET = (() => {
 
 interface AuthRequest extends Request {
   ownerId?: string;
+  userId?: string;
 }
 
 async function ownerAuth(req: AuthRequest, res: Response, next: NextFunction) {
@@ -50,6 +51,26 @@ async function activeSubscriptionRequired(req: AuthRequest, res: Response, next:
     return res.status(403).json({ error: "有効なサブスクリプションが必要です" });
   }
   next();
+}
+
+async function userAuth(req: AuthRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "認証が必要です" });
+  }
+
+  const token = authHeader.substring(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+    const user = await storage.getUser(decoded.userId);
+    if (!user) {
+      return res.status(401).json({ error: "無効なトークン" });
+    }
+    req.userId = decoded.userId;
+    next();
+  } catch {
+    return res.status(401).json({ error: "無効なトークン" });
+  }
 }
 
 export async function registerRoutes(
@@ -152,6 +173,104 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error fetching owner:", error);
+      res.status(500).json({ error: "取得に失敗しました" });
+    }
+  });
+
+  // ===== User Auth API =====
+  
+  app.post("/api/user/register", async (req, res) => {
+    try {
+      const schema = insertUserSchema.extend({
+        username: z.string().min(3, "ユーザー名は3文字以上必要です"),
+        password: z.string().min(8, "パスワードは8文字以上必要です"),
+        displayName: z.string().optional(),
+      });
+      
+      const data = schema.parse(req.body);
+      
+      const existing = await storage.getUserByUsername(data.username);
+      if (existing) {
+        return res.status(400).json({ error: "このユーザー名は既に使用されています" });
+      }
+      
+      const hashedPassword = await bcrypt.hash(data.password, 10);
+      const user = await storage.createUser({
+        ...data,
+        password: hashedPassword,
+      });
+      
+      const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "7d" });
+      
+      res.status(201).json({
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          avatarUrl: user.avatarUrl,
+        },
+        token,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Error registering user:", error);
+      res.status(500).json({ error: "登録に失敗しました" });
+    }
+  });
+
+  app.post("/api/user/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ error: "ユーザー名とパスワードを入力してください" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ error: "ユーザー名またはパスワードが正しくありません" });
+      }
+      
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) {
+        return res.status(401).json({ error: "ユーザー名またはパスワードが正しくありません" });
+      }
+      
+      const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "7d" });
+      
+      res.json({
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          avatarUrl: user.avatarUrl,
+        },
+        token,
+      });
+    } catch (error) {
+      console.error("Error logging in:", error);
+      res.status(500).json({ error: "ログインに失敗しました" });
+    }
+  });
+
+  app.get("/api/user/me", userAuth, async (req: AuthRequest, res) => {
+    try {
+      const user = await storage.getUser(req.userId!);
+      if (!user) {
+        return res.status(404).json({ error: "ユーザーが見つかりません" });
+      }
+      
+      res.json({
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+        favoriteAesthetics: user.favoriteAesthetics,
+      });
+    } catch (error) {
+      console.error("Error fetching user:", error);
       res.status(500).json({ error: "取得に失敗しました" });
     }
   });
