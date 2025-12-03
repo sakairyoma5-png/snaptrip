@@ -7,6 +7,7 @@ import { SpotGrid } from "@/components/SpotGrid";
 import { FilterBar } from "@/components/FilterBar";
 import { UploadModal } from "@/components/UploadModal";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
+import { MenuDetailModal } from "@/components/MenuDetailModal";
 import type { Spot as SpotType } from "@/components/SpotCard";
 import type { AestheticType } from "@/components/AestheticTag";
 import { api, getSpotImage, getMenuImage } from "@/lib/api";
@@ -42,6 +43,7 @@ function mapSpotToRanking(spot: Spot) {
 export function HomePage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
+  const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<AestheticType[]>([]);
 
@@ -139,6 +141,36 @@ export function HomePage() {
     return spot?.name || "";
   };
 
+  const getSpotById = (spotId: string): Spot | null => {
+    return allSpots.find(s => s.id === spotId) || null;
+  };
+
+  const getMenusForSpot = (spotId: string): Menu[] => {
+    return allMenus.filter(m => m.spotId === spotId);
+  };
+
+  const handleMenuClick = (menuId: string) => {
+    const menu = allMenus.find(m => m.id === menuId);
+    if (menu) {
+      setSelectedSpot(null);
+      setSelectedMenu(menu);
+    }
+  };
+
+  const handleSpotFromMenu = (spot: Spot) => {
+    setSelectedMenu(null);
+    setTimeout(() => {
+      setSelectedSpot(mapSpotToCard(spot));
+    }, 100);
+  };
+
+  const handleMenuFromSpot = (menu: Menu) => {
+    setSelectedSpot(null);
+    setTimeout(() => {
+      setSelectedMenu(menu);
+    }, 100);
+  };
+
   const newMenuItems = newMenus.map((menu) => ({
     id: menu.id,
     name: menu.name,
@@ -195,13 +227,13 @@ export function HomePage() {
         <MenuRankingSection
           title="新着メニュー"
           items={newMenuItems}
-          onItemClick={(item) => console.log("New menu clicked:", item.name)}
+          onItemClick={(item) => handleMenuClick(item.id)}
         />
 
         <MenuRankingSection
           title="人気メニューランキング"
           items={menuItems}
-          onItemClick={(item) => console.log("Menu clicked:", item.name)}
+          onItemClick={(item) => handleMenuClick(item.id)}
         />
       </div>
 
@@ -216,7 +248,7 @@ export function HomePage() {
             <MenuRankingSection
               title={`メニュー検索結果 (${searchedMenuItems.length}件)`}
               items={searchedMenuItems}
-              onItemClick={(item) => console.log("Menu clicked:", item.name)}
+              onItemClick={(item) => handleMenuClick(item.id)}
             />
           </div>
         )}
@@ -259,8 +291,18 @@ export function HomePage() {
 
       <SpotDetailModal
         spot={spotDetail}
+        menus={selectedSpot ? getMenusForSpot(selectedSpot.id) : []}
         open={!!selectedSpot}
         onClose={() => setSelectedSpot(null)}
+        onMenuClick={handleMenuFromSpot}
+      />
+
+      <MenuDetailModal
+        menu={selectedMenu}
+        spot={selectedMenu ? getSpotById(selectedMenu.spotId) : null}
+        open={!!selectedMenu}
+        onClose={() => setSelectedMenu(null)}
+        onSpotClick={handleSpotFromMenu}
       />
     </div>
   );
