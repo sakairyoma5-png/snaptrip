@@ -3,9 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AestheticTagList, type AestheticType } from "./AestheticTag";
-import { MapPin, Star, Heart, Share2, Navigation, Clock, Camera } from "lucide-react";
+import { MapPin, Star, Heart, Share2, Navigation, Clock, Camera, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import type { Menu } from "@shared/schema";
+import { getMenuImage } from "@/lib/api";
 
 interface SpotDetail {
   id: string;
@@ -24,11 +26,25 @@ interface SpotDetail {
 
 interface SpotDetailModalProps {
   spot: SpotDetail | null;
+  menus?: Menu[];
   open: boolean;
   onClose: () => void;
+  onMenuClick?: (menu: Menu) => void;
 }
 
-export function SpotDetailModal({ spot, open, onClose }: SpotDetailModalProps) {
+const categoryLabels: Record<string, string> = {
+  drink: "ドリンク",
+  dessert: "スイーツ",
+  food: "フード",
+};
+
+const categoryColors: Record<string, string> = {
+  drink: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
+  dessert: "bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300",
+  food: "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300",
+};
+
+export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }: SpotDetailModalProps) {
   const [liked, setLiked] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
 
@@ -130,6 +146,49 @@ export function SpotDetailModal({ spot, open, onClose }: SpotDetailModalProps) {
                 </Badge>
               ))}
             </div>
+
+            {menus.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <UtensilsCrossed className="h-4 w-4 text-primary" />
+                  <span className="font-medium">メニュー ({menus.length})</span>
+                </div>
+                <div className="space-y-2">
+                  {menus.map((menu) => (
+                    <div 
+                      key={menu.id}
+                      className="flex gap-3 p-2 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
+                      onClick={() => onMenuClick?.(menu)}
+                      data-testid={`button-menu-${menu.id}`}
+                    >
+                      <img
+                        src={getMenuImage(menu.imageUrl)}
+                        alt={menu.name}
+                        className="w-14 h-14 rounded-md object-cover"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-sm truncate">{menu.name}</h4>
+                          {menu.isNew && (
+                            <Badge className="bg-green-500 text-white text-xs px-1 py-0 border-0">NEW</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">{menu.description}</p>
+                        <div className="flex items-center justify-between mt-1">
+                          <Badge 
+                            variant="secondary" 
+                            className={cn("text-xs px-1.5 py-0 border-0", categoryColors[menu.category] || categoryColors.food)}
+                          >
+                            {categoryLabels[menu.category] || menu.category}
+                          </Badge>
+                          <span className="text-sm font-semibold">¥{menu.price.toLocaleString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex gap-2 pt-2">
               <Button className="flex-1" data-testid="button-navigate">
