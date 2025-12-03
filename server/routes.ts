@@ -482,8 +482,13 @@ export async function registerRoutes(
   
   app.get("/api/ranking/spots", async (req, res) => {
     try {
-      const spots = await storage.getTrendingSpots(10);
-      res.json(spots);
+      const ranking = await storage.getSpotRankingByWeeklyFavorites(10);
+      const spotsWithRank = ranking.map((item, index) => ({
+        ...item.spot,
+        rank: index + 1,
+        weeklyFavorites: item.favoriteCount,
+      }));
+      res.json(spotsWithRank);
     } catch (error) {
       console.error("Error fetching ranking:", error);
       res.status(500).json({ error: "Failed to fetch ranking" });
