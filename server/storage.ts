@@ -165,7 +165,7 @@ export class DatabaseStorage implements IStorage {
 
   async getSpots(): Promise<Spot[]> {
     return db.select().from(spots)
-      .where(eq(spots.isHidden, false))
+      .where(and(eq(spots.isHidden, false), eq(spots.isPublished, true)))
       .orderBy(desc(spots.instagramScore));
   }
 
@@ -180,7 +180,7 @@ export class DatabaseStorage implements IStorage {
 
   async getSpotsByAesthetics(aesthetics: string[]): Promise<Spot[]> {
     const allSpots = await db.select().from(spots)
-      .where(eq(spots.isHidden, false))
+      .where(and(eq(spots.isHidden, false), eq(spots.isPublished, true)))
       .orderBy(desc(spots.instagramScore));
     return allSpots.filter(spot => 
       spot.aesthetics?.some(a => aesthetics.includes(a))
@@ -192,6 +192,7 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(spots).where(
       and(
         eq(spots.isHidden, false),
+        eq(spots.isPublished, true),
         or(
           ilike(spots.name, q),
           ilike(spots.nameEn, q),
@@ -203,14 +204,14 @@ export class DatabaseStorage implements IStorage {
 
   async getTrendingSpots(limit = 10): Promise<Spot[]> {
     return db.select().from(spots)
-      .where(and(eq(spots.isTrending, true), eq(spots.isHidden, false)))
+      .where(and(eq(spots.isTrending, true), eq(spots.isHidden, false), eq(spots.isPublished, true)))
       .orderBy(desc(spots.instagramScore))
       .limit(limit);
   }
 
   async getNewSpots(limit = 10): Promise<Spot[]> {
     return db.select().from(spots)
-      .where(and(eq(spots.isNew, true), eq(spots.isHidden, false)))
+      .where(and(eq(spots.isNew, true), eq(spots.isHidden, false), eq(spots.isPublished, true)))
       .orderBy(desc(spots.createdAt))
       .limit(limit);
   }
@@ -265,13 +266,13 @@ export class DatabaseStorage implements IStorage {
 
   async getMenus(): Promise<Menu[]> {
     return db.select().from(menus)
-      .where(eq(menus.isHidden, false))
+      .where(and(eq(menus.isHidden, false), eq(menus.isPublished, true)))
       .orderBy(desc(menus.createdAt));
   }
 
   async getMenusBySpot(spotId: string): Promise<Menu[]> {
     return db.select().from(menus)
-      .where(and(eq(menus.spotId, spotId), eq(menus.isHidden, false)));
+      .where(and(eq(menus.spotId, spotId), eq(menus.isHidden, false), eq(menus.isPublished, true)));
   }
 
   async getMenusByOwner(ownerId: string): Promise<Menu[]> {
@@ -280,14 +281,14 @@ export class DatabaseStorage implements IStorage {
 
   async getTrendingMenus(limit = 10): Promise<Menu[]> {
     return db.select().from(menus)
-      .where(and(eq(menus.isTrending, true), eq(menus.isHidden, false)))
+      .where(and(eq(menus.isTrending, true), eq(menus.isHidden, false), eq(menus.isPublished, true)))
       .orderBy(desc(menus.createdAt))
       .limit(limit);
   }
 
   async getNewMenus(limit = 10): Promise<Menu[]> {
     return db.select().from(menus)
-      .where(and(eq(menus.isNew, true), eq(menus.isHidden, false)))
+      .where(and(eq(menus.isNew, true), eq(menus.isHidden, false), eq(menus.isPublished, true)))
       .orderBy(desc(menus.createdAt))
       .limit(limit);
   }
@@ -298,6 +299,7 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(menus.isHidden, false),
+          eq(menus.isPublished, true),
           or(
             ilike(menus.name, searchPattern),
             ilike(menus.description, searchPattern),
