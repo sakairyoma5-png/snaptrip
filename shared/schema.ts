@@ -13,6 +13,15 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const admins = pgTable("admins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  displayName: text("display_name").notNull(),
+  role: text("role").default("admin"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const storeOwners = pgTable("store_owners", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
@@ -23,6 +32,7 @@ export const storeOwners = pgTable("store_owners", {
   stripeSubscriptionId: text("stripe_subscription_id"),
   subscriptionStatus: text("subscription_status").default("inactive"),
   subscriptionEndDate: timestamp("subscription_end_date"),
+  isApproved: boolean("is_approved").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -43,6 +53,7 @@ export const spots = pgTable("spots", {
   instagramScore: integer("instagram_score").default(0),
   isNew: boolean("is_new").default(false),
   isTrending: boolean("is_trending").default(false),
+  isHidden: boolean("is_hidden").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -57,6 +68,7 @@ export const menus = pgTable("menus", {
   category: text("category").notNull(),
   isNew: boolean("is_new").default(false),
   isTrending: boolean("is_trending").default(false),
+  isHidden: boolean("is_hidden").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -110,6 +122,12 @@ export const insertUserSchema = createInsertSchema(users).pick({
   displayName: true,
 });
 
+export const insertAdminSchema = createInsertSchema(admins).pick({
+  email: true,
+  password: true,
+  displayName: true,
+});
+
 export const insertStoreOwnerSchema = createInsertSchema(storeOwners).pick({
   email: true,
   password: true,
@@ -154,6 +172,8 @@ export const insertMenuViewSchema = createInsertSchema(menuViews).omit({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type InsertAdmin = z.infer<typeof insertAdminSchema>;
+export type Admin = typeof admins.$inferSelect;
 export type InsertStoreOwner = z.infer<typeof insertStoreOwnerSchema>;
 export type StoreOwner = typeof storeOwners.$inferSelect;
 export type InsertSpot = z.infer<typeof insertSpotSchema>;
