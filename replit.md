@@ -85,6 +85,19 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `POST /api/analytics/spot-view` - スポット閲覧イベント記録
 - `POST /api/analytics/menu-view` - メニュー閲覧イベント記録
 
+### 管理者向けAPI
+- `POST /api/admin/login` - 管理者ログイン
+- `GET /api/admin/pending-owners` - 承認待ちオーナー一覧（要管理者認証）
+- `POST /api/admin/approve-owner/:id` - オーナー承認（要管理者認証）
+- `POST /api/admin/reject-owner/:id` - オーナー却下（要管理者認証）
+- `GET /api/admin/spots` - 全スポット一覧（要管理者認証）
+- `GET /api/admin/menus` - 全メニュー一覧（要管理者認証）
+- `POST /api/admin/hide-spot/:id` - スポット非表示（要管理者認証）
+- `POST /api/admin/unhide-spot/:id` - スポット表示（要管理者認証）
+- `POST /api/admin/hide-menu/:id` - メニュー非表示（要管理者認証）
+- `POST /api/admin/unhide-menu/:id` - メニュー表示（要管理者認証）
+- `GET /api/admin/stats` - プラットフォーム統計（要管理者認証）
+
 ## 美的カテゴリ
 - `korean` - 韓国風
 - `moody` - ムーディー
@@ -115,6 +128,18 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
 
 ## 最近の変更
+- 2025-12-04: 管理者機能を追加
+  - adminsテーブルでプラットフォーム管理者を管理
+  - 管理者ログイン・JWT認証（/admin/login）
+  - 管理者ダッシュボード（/admin）に3つのタブ
+    - 承認待ち: 新規オーナーの承認/却下
+    - コンテンツ管理: スポット・メニューの非表示/表示
+    - プラットフォーム分析: ユーザー数、オーナー数、スポット数、メニュー数
+  - store_ownersにisApproved追加（承認フロー）
+  - spots/menusにisHidden追加（ソフトデリート方式）
+  - 公開APIから非表示コンテンツを自動フィルタリング
+  - 初期管理者: admin@snaptrip.com / admin123
+
 - 2025-12-04: 店舗オーナー向けインサイトダッシュボードを追加
   - spot_views, menu_viewsテーブルでアナリティクスデータを収集
   - 店舗・メニューの閲覧数、お気に入り数、訪問数を表示
