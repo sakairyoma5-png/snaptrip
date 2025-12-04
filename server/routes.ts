@@ -822,5 +822,63 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Analytics API =====
+  
+  app.post("/api/analytics/spot-view", async (req, res) => {
+    try {
+      const { spotId, userId, source, searchQuery, aestheticFilter } = req.body;
+      
+      if (!spotId) {
+        return res.status(400).json({ error: "Spot ID required" });
+      }
+      
+      await storage.recordSpotView({
+        spotId,
+        userId: userId || null,
+        source: source || null,
+        searchQuery: searchQuery || null,
+        aestheticFilter: aestheticFilter || null,
+      });
+      
+      res.status(201).json({ success: true });
+    } catch (error) {
+      console.error("Error recording spot view:", error);
+      res.status(500).json({ error: "Failed to record view" });
+    }
+  });
+  
+  app.post("/api/analytics/menu-view", async (req, res) => {
+    try {
+      const { menuId, spotId, userId, source } = req.body;
+      
+      if (!menuId || !spotId) {
+        return res.status(400).json({ error: "Menu ID and Spot ID required" });
+      }
+      
+      await storage.recordMenuView({
+        menuId,
+        spotId,
+        userId: userId || null,
+        source: source || null,
+      });
+      
+      res.status(201).json({ success: true });
+    } catch (error) {
+      console.error("Error recording menu view:", error);
+      res.status(500).json({ error: "Failed to record view" });
+    }
+  });
+  
+  app.get("/api/owner/insights", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const insights = await storage.getOwnerInsights(req.ownerId!, days);
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching insights:", error);
+      res.status(500).json({ error: "インサイトの取得に失敗しました" });
+    }
+  });
+
   return httpServer;
 }
