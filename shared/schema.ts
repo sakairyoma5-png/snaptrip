@@ -54,6 +54,7 @@ export const spots = pgTable("spots", {
   isNew: boolean("is_new").default(false),
   isTrending: boolean("is_trending").default(false),
   isHidden: boolean("is_hidden").default(false),
+  isPublished: boolean("is_published").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -69,6 +70,7 @@ export const menus = pgTable("menus", {
   isNew: boolean("is_new").default(false),
   isTrending: boolean("is_trending").default(false),
   isHidden: boolean("is_hidden").default(false),
+  isPublished: boolean("is_published").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
