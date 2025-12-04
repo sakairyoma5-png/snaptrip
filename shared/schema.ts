@@ -85,6 +85,25 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const spotViews = pgTable("spot_views", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  userId: varchar("user_id").references(() => users.id),
+  source: text("source"),
+  searchQuery: text("search_query"),
+  aestheticFilter: text("aesthetic_filter").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const menuViews = pgTable("menu_views", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  menuId: varchar("menu_id").notNull().references(() => menus.id),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  userId: varchar("user_id").references(() => users.id),
+  source: text("source"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -123,6 +142,16 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
   createdAt: true,
 });
 
+export const insertSpotViewSchema = createInsertSchema(spotViews).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMenuViewSchema = createInsertSchema(menuViews).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertStoreOwner = z.infer<typeof insertStoreOwnerSchema>;
@@ -137,6 +166,10 @@ export type InsertVisitedSpot = z.infer<typeof insertVisitedSpotSchema>;
 export type VisitedSpot = typeof visitedSpots.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertSpotView = z.infer<typeof insertSpotViewSchema>;
+export type SpotView = typeof spotViews.$inferSelect;
+export type InsertMenuView = z.infer<typeof insertMenuViewSchema>;
+export type MenuView = typeof menuViews.$inferSelect;
 
 export const aestheticTypes = [
   "korean", "moody", "bright", "minimal", "botanical", 
