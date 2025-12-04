@@ -6,7 +6,9 @@ import {
   type VisitedSpot, type InsertVisitedSpot,
   type ChatMessage, type InsertChatMessage,
   type StoreOwner, type InsertStoreOwner,
-  users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners
+  type SpotView, type InsertSpotView,
+  type MenuView, type InsertMenuView,
+  users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners, spotViews, menuViews
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, ilike, or, inArray, sql } from "drizzle-orm";
@@ -58,6 +60,31 @@ export interface IStorage {
   getStripeProduct(productId: string): Promise<any>;
   getStripeSubscription(subscriptionId: string): Promise<any>;
   listStripeProductsWithPrices(): Promise<any[]>;
+
+  recordSpotView(view: InsertSpotView): Promise<SpotView>;
+  recordMenuView(view: InsertMenuView): Promise<MenuView>;
+  getOwnerInsights(ownerId: string, days?: number): Promise<{
+    totalViews: number;
+    totalFavorites: number;
+    totalVisited: number;
+    spotStats: Array<{
+      spotId: string;
+      spotName: string;
+      views: number;
+      favorites: number;
+      visited: number;
+    }>;
+    menuStats: Array<{
+      menuId: string;
+      menuName: string;
+      spotName: string;
+      views: number;
+    }>;
+    sourceBreakdown: Array<{ source: string; count: number }>;
+    searchQueries: Array<{ query: string; count: number }>;
+    aestheticFilters: Array<{ aesthetic: string; count: number }>;
+    dailyTrend: Array<{ date: string; views: number; favorites: number }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -334,6 +361,222 @@ export class DatabaseStorage implements IStorage {
       `
     );
     return result.rows;
+  }
+
+  async recordSpotView(view: InsertSpotView): Promise<SpotView> {
+    const [recorded] = await db.insert(spotViews).values(view).returning();
+    return recorded;
+  }
+
+  async recordMenuView(view: InsertMenuView): Promise<MenuView> {
+    const [recorded] = await db.insert(menuViews).values(view).returning();
+    return recorded;
+  }
+
+  async getOwnerInsights(ownerId: string, days = 30): Promise<{
+    totalViews: number;
+    totalFavorites: number;
+    totalVisited: number;
+    spotStats: Array<{
+      spotId: string;
+      spotName: string;
+      views: number;
+      favorites: number;
+      visited: number;
+    }>;
+    menuStats: Array<{
+      menuId: string;
+      menuName: string;
+      spotName: string;
+      views: number;
+    }>;
+    sourceBreakdown: Array<{ source: string; count: number }>;
+    searchQueries: Array<{ query: string; count: number }>;
+    aestheticFilters: Array<{ aesthetic: string; count: number }>;
+    dailyTrend: Array<{ date: string; views: number; favorites: number }>;
+  }> {
+    const daysAgo = new Date();
+    daysAgo.setDate(daysAgo.getDate() - days);
+
+    const ownerSpots = await db.select().from(spots).where(eq(spots.ownerId, ownerId));
+    const spotIds = ownerSpots.map(s => s.id);
+
+    if (spotIds.length === 0) {
+      return {
+        totalViews: 0,
+        totalFavorites: 0,
+        totalVisited: 0,
+        spotStats: [],
+        menuStats: [],
+        sourceBreakdown: [],
+        searchQueries: [],
+        aestheticFilters: [],
+        dailyTrend: [],
+      };
+    }
+
+    const viewsResult = await db
+      .select({ spotId: spotViews.spotId, count: sql<number>`count(*)::int` })
+      .from(spotViews)
+      .where(and(
+        inArray(spotViews.spotId, spotIds),
+        sql`${spotViews.createdAt} >= ${daysAgo}`
+      ))
+      .groupBy(spotViews.spotId);
+
+    const favoritesResult = await db
+      .select({ spotId: savedSpots.spotId, count: sql<number>`count(*)::int` })
+      .from(savedSpots)
+      .where(and(
+        inArray(savedSpots.spotId, spotIds),
+        sql`${savedSpots.createdAt} >= ${daysAgo}`
+      ))
+      .groupBy(savedSpots.spotId);
+
+    const visitedResult = await db
+      .select({ spotId: visitedSpots.spotId, count: sql<number>`count(*)::int` })
+      .from(visitedSpots)
+      .where(and(
+        inArray(visitedSpots.spotId, spotIds),
+        sql`${visitedSpots.visitedAt} >= ${daysAgo}`
+      ))
+      .groupBy(visitedSpots.spotId);
+
+    const viewsMap = new Map(viewsResult.map(r => [r.spotId, r.count]));
+    const favoritesMap = new Map(favoritesResult.map(r => [r.spotId, r.count]));
+    const visitedMap = new Map(visitedResult.map(r => [r.spotId, r.count]));
+
+    const spotStats = ownerSpots.map(spot => ({
+      spotId: spot.id,
+      spotName: spot.name,
+      views: viewsMap.get(spot.id) || 0,
+      favorites: favoritesMap.get(spot.id) || 0,
+      visited: visitedMap.get(spot.id) || 0,
+    }));
+
+    const totalViews = spotStats.reduce((sum, s) => sum + s.views, 0);
+    const totalFavorites = spotStats.reduce((sum, s) => sum + s.favorites, 0);
+    const totalVisited = spotStats.reduce((sum, s) => sum + s.visited, 0);
+
+    const ownerMenus = await db.select().from(menus).where(eq(menus.ownerId, ownerId));
+    const menuIds = ownerMenus.map(m => m.id);
+
+    let menuStats: Array<{ menuId: string; menuName: string; spotName: string; views: number }> = [];
+    if (menuIds.length > 0) {
+      const menuViewsResult = await db
+        .select({ menuId: menuViews.menuId, count: sql<number>`count(*)::int` })
+        .from(menuViews)
+        .where(and(
+          inArray(menuViews.menuId, menuIds),
+          sql`${menuViews.createdAt} >= ${daysAgo}`
+        ))
+        .groupBy(menuViews.menuId);
+
+      const menuViewsMap = new Map(menuViewsResult.map(r => [r.menuId, r.count]));
+      const spotNameMap = new Map(ownerSpots.map(s => [s.id, s.name]));
+
+      menuStats = ownerMenus.map(menu => ({
+        menuId: menu.id,
+        menuName: menu.name,
+        spotName: spotNameMap.get(menu.spotId) || '',
+        views: menuViewsMap.get(menu.id) || 0,
+      }));
+    }
+
+    const sourceResult = await db
+      .select({ source: spotViews.source, count: sql<number>`count(*)::int` })
+      .from(spotViews)
+      .where(and(
+        inArray(spotViews.spotId, spotIds),
+        sql`${spotViews.createdAt} >= ${daysAgo}`,
+        sql`${spotViews.source} IS NOT NULL`
+      ))
+      .groupBy(spotViews.source);
+
+    const sourceBreakdown = sourceResult
+      .filter(r => r.source)
+      .map(r => ({ source: r.source!, count: r.count }))
+      .sort((a, b) => b.count - a.count);
+
+    const searchResult = await db
+      .select({ query: spotViews.searchQuery, count: sql<number>`count(*)::int` })
+      .from(spotViews)
+      .where(and(
+        inArray(spotViews.spotId, spotIds),
+        sql`${spotViews.createdAt} >= ${daysAgo}`,
+        sql`${spotViews.searchQuery} IS NOT NULL`
+      ))
+      .groupBy(spotViews.searchQuery);
+
+    const searchQueries = searchResult
+      .filter(r => r.query)
+      .map(r => ({ query: r.query!, count: r.count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const aestheticResult = await db.execute(sql`
+      SELECT unnest(aesthetic_filter) as aesthetic, count(*)::int as count
+      FROM spot_views
+      WHERE spot_id = ANY(${spotIds})
+        AND created_at >= ${daysAgo}
+        AND aesthetic_filter IS NOT NULL
+      GROUP BY unnest(aesthetic_filter)
+      ORDER BY count DESC
+      LIMIT 10
+    `);
+
+    const aestheticFilters = (aestheticResult.rows as Array<{ aesthetic: string; count: number }>)
+      .map(r => ({ aesthetic: r.aesthetic, count: Number(r.count) }));
+
+    const dailyResult = await db.execute(sql`
+      SELECT 
+        DATE(created_at) as date,
+        count(*)::int as views
+      FROM spot_views
+      WHERE spot_id = ANY(${spotIds})
+        AND created_at >= ${daysAgo}
+      GROUP BY DATE(created_at)
+      ORDER BY date
+    `);
+
+    const dailyFavoritesResult = await db.execute(sql`
+      SELECT 
+        DATE(created_at) as date,
+        count(*)::int as favorites
+      FROM saved_spots
+      WHERE spot_id = ANY(${spotIds})
+        AND created_at >= ${daysAgo}
+      GROUP BY DATE(created_at)
+      ORDER BY date
+    `);
+
+    const dailyMap = new Map<string, { views: number; favorites: number }>();
+    for (const row of dailyResult.rows as Array<{ date: string; views: number }>) {
+      const dateStr = new Date(row.date).toISOString().split('T')[0];
+      dailyMap.set(dateStr, { views: Number(row.views), favorites: 0 });
+    }
+    for (const row of dailyFavoritesResult.rows as Array<{ date: string; favorites: number }>) {
+      const dateStr = new Date(row.date).toISOString().split('T')[0];
+      const existing = dailyMap.get(dateStr) || { views: 0, favorites: 0 };
+      existing.favorites = Number(row.favorites);
+      dailyMap.set(dateStr, existing);
+    }
+
+    const dailyTrend = Array.from(dailyMap.entries())
+      .map(([date, data]) => ({ date, ...data }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return {
+      totalViews,
+      totalFavorites,
+      totalVisited,
+      spotStats,
+      menuStats,
+      sourceBreakdown,
+      searchQueries,
+      aestheticFilters,
+      dailyTrend,
+    };
   }
 }
 
