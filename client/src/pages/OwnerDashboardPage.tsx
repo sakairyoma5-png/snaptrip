@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image } from "lucide-react";
+import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import type { Spot, Menu } from "@shared/schema";
 
 const aestheticOptions = [
@@ -24,6 +26,31 @@ const aestheticOptions = [
   { value: "zen", label: "和風" },
 ];
 
+interface InsightsData {
+  totalViews: number;
+  totalFavorites: number;
+  totalVisited: number;
+  spotStats: Array<{
+    spotId: string;
+    spotName: string;
+    views: number;
+    favorites: number;
+    visited: number;
+  }>;
+  menuStats: Array<{
+    menuId: string;
+    menuName: string;
+    spotName: string;
+    views: number;
+  }>;
+  sourceBreakdown: Array<{ source: string; count: number }>;
+  searchQueries: Array<{ query: string; count: number }>;
+  aestheticFilters: Array<{ aesthetic: string; count: number }>;
+  dailyTrend: Array<{ date: string; views: number; favorites: number }>;
+}
+
+const CHART_COLORS = ["#f97316", "#22c55e", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6"];
+
 export function OwnerDashboardPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -34,6 +61,7 @@ export function OwnerDashboardPage() {
   const [isMenuDialogOpen, setIsMenuDialogOpen] = useState(false);
   const [editingSpot, setEditingSpot] = useState<Spot | null>(null);
   const [editingMenu, setEditingMenu] = useState<Menu | null>(null);
+  const [insightsDays, setInsightsDays] = useState(30);
 
   const [spotForm, setSpotForm] = useState({
     name: "",
@@ -62,6 +90,36 @@ export function OwnerDashboardPage() {
       "Authorization": `Bearer ${token}`,
     };
   };
+
+  const { data: insights, isLoading: insightsLoading, isError: insightsError, refetch: refetchInsights } = useQuery<InsightsData>({
+    queryKey: ['/api/owner/insights', insightsDays],
+    queryFn: async () => {
+      const token = localStorage.getItem("ownerToken");
+      if (!token) throw new Error('Not authenticated');
+      
+      const res = await fetch(`/api/owner/insights?days=${insightsDays}`, {
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+      
+      if (res.status === 401) {
+        localStorage.removeItem("ownerToken");
+        localStorage.removeItem("ownerData");
+        throw new Error('Session expired');
+      }
+      
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to fetch insights');
+      }
+      
+      return res.json();
+    },
+    enabled: !!localStorage.getItem("ownerToken"),
+    retry: false,
+  });
 
   useEffect(() => {
     const token = localStorage.getItem("ownerToken");
@@ -344,6 +402,10 @@ export function OwnerDashboardPage() {
           <TabsList className="mb-4">
             <TabsTrigger value="spots">店舗</TabsTrigger>
             <TabsTrigger value="menus">メニュー</TabsTrigger>
+            <TabsTrigger value="insights" className="gap-1">
+              <BarChart3 className="h-4 w-4" />
+              インサイト
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="spots">
@@ -665,6 +727,307 @@ export function OwnerDashboardPage() {
                     </Card>
                   );
                 })}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="insights">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-lg font-semibold">アクセス分析</h2>
+              <Select
+                value={insightsDays.toString()}
+                onValueChange={(value) => setInsightsDays(parseInt(value))}
+              >
+                <SelectTrigger className="w-32" data-testid="select-insights-period">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="7">過去7日</SelectItem>
+                  <SelectItem value="30">過去30日</SelectItem>
+                  <SelectItem value="90">過去90日</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {insightsLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+              </div>
+            ) : insightsError ? (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p className="font-medium">データの読み込みに失敗しました</p>
+                  <Button variant="outline" className="mt-4" onClick={() => refetchInsights()}>
+                    再試行
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : !insights || (insights.totalViews === 0 && insights.totalFavorites === 0) ? (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p className="font-medium">まだデータがありません</p>
+                  <p className="text-sm mt-1">ユーザーが店舗を閲覧すると、ここにインサイトが表示されます</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900">
+                          <Eye className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">閲覧数</p>
+                          <p className="text-2xl font-bold" data-testid="text-total-views">{insights.totalViews.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900">
+                          <Heart className="h-5 w-5 text-red-600 dark:text-red-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">お気に入り</p>
+                          <p className="text-2xl font-bold" data-testid="text-total-favorites">{insights.totalFavorites.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900">
+                          <MapPinCheck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">訪問済み</p>
+                          <p className="text-2xl font-bold" data-testid="text-total-visited">{insights.totalVisited.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {insights.dailyTrend.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <TrendingUp className="h-4 w-4" />
+                        日別トレンド
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-64">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={insights.dailyTrend}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                            <XAxis 
+                              dataKey="date" 
+                              tick={{ fontSize: 12 }}
+                              tickFormatter={(value) => {
+                                const date = new Date(value);
+                                return `${date.getMonth() + 1}/${date.getDate()}`;
+                              }}
+                            />
+                            <YAxis tick={{ fontSize: 12 }} />
+                            <Tooltip 
+                              labelFormatter={(value) => {
+                                const date = new Date(value);
+                                return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+                              }}
+                            />
+                            <Line 
+                              type="monotone" 
+                              dataKey="views" 
+                              name="閲覧" 
+                              stroke="#3b82f6" 
+                              strokeWidth={2}
+                              dot={false}
+                            />
+                            <Line 
+                              type="monotone" 
+                              dataKey="favorites" 
+                              name="お気に入り" 
+                              stroke="#ef4444" 
+                              strokeWidth={2}
+                              dot={false}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  {insights.spotStats.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <Store className="h-4 w-4" />
+                          店舗別パフォーマンス
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          {insights.spotStats.map((stat) => (
+                            <div key={stat.spotId} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                              <span className="font-medium truncate flex-1">{stat.spotName}</span>
+                              <div className="flex items-center gap-4 text-sm">
+                                <span className="flex items-center gap-1 text-blue-600">
+                                  <Eye className="h-3 w-3" />
+                                  {stat.views}
+                                </span>
+                                <span className="flex items-center gap-1 text-red-500">
+                                  <Heart className="h-3 w-3" />
+                                  {stat.favorites}
+                                </span>
+                                <span className="flex items-center gap-1 text-green-600">
+                                  <MapPinCheck className="h-3 w-3" />
+                                  {stat.visited}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {insights.menuStats.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <Image className="h-4 w-4" />
+                          メニュー別閲覧数
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="h-48">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={insights.menuStats.slice(0, 5)} layout="vertical">
+                              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                              <XAxis type="number" tick={{ fontSize: 12 }} />
+                              <YAxis 
+                                dataKey="menuName" 
+                                type="category" 
+                                width={80} 
+                                tick={{ fontSize: 11 }}
+                              />
+                              <Tooltip />
+                              <Bar dataKey="views" name="閲覧数" fill="#f97316" radius={4} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  {insights.searchQueries.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <Search className="h-4 w-4" />
+                          人気の検索キーワード
+                        </CardTitle>
+                        <CardDescription>ユーザーがどんなキーワードで見つけたか</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex flex-wrap gap-2">
+                          {insights.searchQueries.map((item, i) => (
+                            <span 
+                              key={item.query} 
+                              className="px-3 py-1 rounded-full text-sm bg-muted"
+                            >
+                              {item.query} <span className="text-muted-foreground">({item.count})</span>
+                            </span>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {insights.aestheticFilters.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <Users className="h-4 w-4" />
+                          人気の美的フィルター
+                        </CardTitle>
+                        <CardDescription>どのスタイルで検索されたか</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex flex-wrap gap-2">
+                          {insights.aestheticFilters.map((item) => {
+                            const label = aestheticOptions.find(o => o.value === item.aesthetic)?.label || item.aesthetic;
+                            return (
+                              <span 
+                                key={item.aesthetic} 
+                                className="px-3 py-1 rounded-full text-sm bg-primary/10 text-primary"
+                              >
+                                {label} <span className="opacity-70">({item.count})</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+
+                {insights.sourceBreakdown.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">流入元</CardTitle>
+                      <CardDescription>ユーザーがどこから来たか</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex items-center gap-8">
+                        <div className="w-40 h-40">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={insights.sourceBreakdown}
+                                dataKey="count"
+                                nameKey="source"
+                                cx="50%"
+                                cy="50%"
+                                outerRadius={60}
+                                label={({ name, percent }) => `${Math.round(percent * 100)}%`}
+                              >
+                                {insights.sourceBreakdown.map((_, index) => (
+                                  <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                                ))}
+                              </Pie>
+                              <Tooltip />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+                        <div className="flex-1 space-y-2">
+                          {insights.sourceBreakdown.map((item, index) => (
+                            <div key={item.source} className="flex items-center gap-2">
+                              <div 
+                                className="w-3 h-3 rounded-full" 
+                                style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
+                              />
+                              <span className="flex-1">{item.source}</span>
+                              <span className="text-muted-foreground">{item.count}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             )}
           </TabsContent>

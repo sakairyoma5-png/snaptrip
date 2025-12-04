@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AestheticTagList, type AestheticType } from "./AestheticTag";
 import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed, CheckCircle } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import type { Menu } from "@shared/schema";
 import { getMenuImage } from "@/lib/api";
@@ -33,6 +33,11 @@ interface SpotDetailModalProps {
   open: boolean;
   onClose: () => void;
   onMenuClick?: (menu: Menu) => void;
+  trackingContext?: {
+    source?: string;
+    searchQuery?: string;
+    aestheticFilter?: string[];
+  };
 }
 
 const categoryLabels: Record<string, string> = {
@@ -59,10 +64,26 @@ function getUserId(): string | null {
   return null;
 }
 
-export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }: SpotDetailModalProps) {
+export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick, trackingContext }: SpotDetailModalProps) {
   const [activeImage, setActiveImage] = useState(0);
   const { toast } = useToast();
   const userId = getUserId();
+
+  useEffect(() => {
+    if (open && spot?.id) {
+      fetch("/api/analytics/spot-view", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spotId: spot.id,
+          userId: userId || null,
+          source: trackingContext?.source || "direct",
+          searchQuery: trackingContext?.searchQuery || null,
+          aestheticFilter: trackingContext?.aestheticFilter || null,
+        }),
+      }).catch(console.error);
+    }
+  }, [open, spot?.id, userId, trackingContext?.source, trackingContext?.searchQuery, trackingContext?.aestheticFilter?.join(',')]);
 
   const { data: savedStatus } = useQuery<{ saved: boolean }>({
     queryKey: ["/api/users", userId, "saved", spot?.id],
@@ -244,7 +265,19 @@ export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }
                     <div 
                       key={menu.id}
                       className="flex gap-3 p-2 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
-                      onClick={() => onMenuClick?.(menu)}
+                      onClick={() => {
+                        fetch("/api/analytics/menu-view", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            menuId: menu.id,
+                            spotId: spot.id,
+                            userId: userId || null,
+                            source: trackingContext?.source || "spot_detail",
+                          }),
+                        }).catch(console.error);
+                        onMenuClick?.(menu);
+                      }}
                       data-testid={`button-menu-${menu.id}`}
                     >
                       <img
