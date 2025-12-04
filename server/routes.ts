@@ -767,6 +767,16 @@ export async function registerRoutes(
     }
   });
   
+  app.get("/api/users/:userId/saved/:spotId", async (req, res) => {
+    try {
+      const isSaved = await storage.isSpotSaved(req.params.userId, req.params.spotId);
+      res.json({ saved: isSaved });
+    } catch (error) {
+      console.error("Error checking saved status:", error);
+      res.status(500).json({ error: "Failed to check saved status" });
+    }
+  });
+
   app.delete("/api/users/:userId/saved/:spotId", async (req, res) => {
     try {
       await storage.unsaveSpot(req.params.userId, req.params.spotId);
@@ -777,6 +787,17 @@ export async function registerRoutes(
     }
   });
   
+  app.put("/api/users/:userId/aesthetics", async (req, res) => {
+    try {
+      const { aesthetics } = req.body;
+      await storage.updateUserAesthetics(req.params.userId, aesthetics);
+      res.json({ success: true, aesthetics });
+    } catch (error) {
+      console.error("Error updating aesthetics:", error);
+      res.status(500).json({ error: "Failed to update aesthetics" });
+    }
+  });
+
   app.get("/api/users/:userId/visited", async (req, res) => {
     try {
       const spots = await storage.getVisitedSpots(req.params.userId);
