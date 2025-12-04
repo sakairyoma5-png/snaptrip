@@ -18,6 +18,7 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - **店舗管理**: 店舗情報の登録・編集
 - **メニュー管理**: メニューの登録・編集（写真付き）
 - **契約管理**: Stripeカスタマーポータルで請求管理
+- **インサイトダッシュボード**: 店舗・メニューの閲覧数、お気に入り数、訪問数を分析
 
 ## 技術スタック
 - **フロントエンド**: React, TypeScript, Tailwind CSS, shadcn/ui
@@ -78,6 +79,11 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `POST /api/owner/menus` - メニュー登録（要認証・要サブスクリプション）
 - `PUT /api/owner/menus/:id` - メニュー更新（要認証・要サブスクリプション）
 - `DELETE /api/owner/menus/:id` - メニュー削除（要認証・要サブスクリプション）
+- `GET /api/owner/insights` - インサイトデータ取得（要認証・要サブスクリプション）
+
+### アナリティクスAPI（公開）
+- `POST /api/analytics/spot-view` - スポット閲覧イベント記録
+- `POST /api/analytics/menu-view` - メニュー閲覧イベント記録
 
 ## 美的カテゴリ
 - `korean` - 韓国風
@@ -109,6 +115,14 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
 
 ## 最近の変更
+- 2025-12-04: 店舗オーナー向けインサイトダッシュボードを追加
+  - spot_views, menu_viewsテーブルでアナリティクスデータを収集
+  - 店舗・メニューの閲覧数、お気に入り数、訪問数を表示
+  - 日別トレンドチャート（recharts使用）
+  - 人気の検索キーワード・美的フィルター分析
+  - 流入元（ソース）の内訳
+  - SpotDetailModalでの自動閲覧トラッキング
+
 - 2025-12-04: ユーザー向け機能を追加
   - スポットのお気に入り保存/解除機能（SpotCard、SpotDetailModal）
   - 訪問履歴記録機能（SpotDetailModal）
