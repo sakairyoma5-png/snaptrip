@@ -6,9 +6,10 @@ import {
   type VisitedSpot, type InsertVisitedSpot,
   type ChatMessage, type InsertChatMessage,
   type StoreOwner, type InsertStoreOwner,
+  type Admin, type InsertAdmin,
   type SpotView, type InsertSpotView,
   type MenuView, type InsertMenuView,
-  users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners, spotViews, menuViews
+  users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners, admins, spotViews, menuViews
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, ilike, or, inArray, sql } from "drizzle-orm";
@@ -63,6 +64,36 @@ export interface IStorage {
 
   recordSpotView(view: InsertSpotView): Promise<SpotView>;
   recordMenuView(view: InsertMenuView): Promise<MenuView>;
+
+  getAdmin(id: string): Promise<Admin | undefined>;
+  getAdminByEmail(email: string): Promise<Admin | undefined>;
+  createAdmin(admin: InsertAdmin): Promise<Admin>;
+  
+  getPendingOwners(): Promise<StoreOwner[]>;
+  approveOwner(id: string): Promise<StoreOwner | undefined>;
+  rejectOwner(id: string): Promise<void>;
+  getAllOwners(): Promise<StoreOwner[]>;
+  
+  getAllSpotsWithOwner(): Promise<(Spot & { ownerName?: string })[]>;
+  getAllMenusWithSpot(): Promise<(Menu & { spotName?: string; ownerName?: string })[]>;
+  hideSpot(id: string): Promise<Spot | undefined>;
+  unhideSpot(id: string): Promise<Spot | undefined>;
+  hideMenu(id: string): Promise<Menu | undefined>;
+  unhideMenu(id: string): Promise<Menu | undefined>;
+  
+  getPlatformStats(): Promise<{
+    totalUsers: number;
+    totalOwners: number;
+    pendingOwners: number;
+    activeSubscriptions: number;
+    totalSpots: number;
+    hiddenSpots: number;
+    totalMenus: number;
+    hiddenMenus: number;
+    totalViews: number;
+    totalFavorites: number;
+  }>;
+
   getOwnerInsights(ownerId: string, days?: number): Promise<{
     totalViews: number;
     totalFavorites: number;
@@ -576,6 +607,159 @@ export class DatabaseStorage implements IStorage {
       searchQueries,
       aestheticFilters,
       dailyTrend,
+    };
+  }
+
+  async getAdmin(id: string): Promise<Admin | undefined> {
+    const [admin] = await db.select().from(admins).where(eq(admins.id, id));
+    return admin;
+  }
+
+  async getAdminByEmail(email: string): Promise<Admin | undefined> {
+    const [admin] = await db.select().from(admins).where(eq(admins.email, email));
+    return admin;
+  }
+
+  async createAdmin(admin: InsertAdmin): Promise<Admin> {
+    const [created] = await db.insert(admins).values(admin).returning();
+    return created;
+  }
+
+  async getPendingOwners(): Promise<StoreOwner[]> {
+    return db.select().from(storeOwners)
+      .where(eq(storeOwners.isApproved, false))
+      .orderBy(desc(storeOwners.createdAt));
+  }
+
+  async approveOwner(id: string): Promise<StoreOwner | undefined> {
+    const [updated] = await db.update(storeOwners)
+      .set({ isApproved: true })
+      .where(eq(storeOwners.id, id))
+      .returning();
+    return updated;
+  }
+
+  async rejectOwner(id: string): Promise<void> {
+    await db.delete(storeOwners).where(eq(storeOwners.id, id));
+  }
+
+  async getAllOwners(): Promise<StoreOwner[]> {
+    return db.select().from(storeOwners).orderBy(desc(storeOwners.createdAt));
+  }
+
+  async getAllSpotsWithOwner(): Promise<(Spot & { ownerName?: string })[]> {
+    const allSpots = await db.select().from(spots).orderBy(desc(spots.createdAt));
+    const ownerIds = [...new Set(allSpots.filter(s => s.ownerId).map(s => s.ownerId!))];
+    
+    if (ownerIds.length === 0) {
+      return allSpots.map(s => ({ ...s, ownerName: undefined }));
+    }
+    
+    const owners = await db.select().from(storeOwners).where(inArray(storeOwners.id, ownerIds));
+    const ownerMap = new Map(owners.map(o => [o.id, o.displayName]));
+    
+    return allSpots.map(s => ({
+      ...s,
+      ownerName: s.ownerId ? ownerMap.get(s.ownerId) : undefined,
+    }));
+  }
+
+  async getAllMenusWithSpot(): Promise<(Menu & { spotName?: string; ownerName?: string })[]> {
+    const allMenus = await db.select().from(menus).orderBy(desc(menus.createdAt));
+    const spotIds = [...new Set(allMenus.map(m => m.spotId))];
+    const ownerIds = [...new Set(allMenus.filter(m => m.ownerId).map(m => m.ownerId!))];
+    
+    const spotsList = spotIds.length > 0 
+      ? await db.select().from(spots).where(inArray(spots.id, spotIds))
+      : [];
+    const ownersList = ownerIds.length > 0
+      ? await db.select().from(storeOwners).where(inArray(storeOwners.id, ownerIds))
+      : [];
+    
+    const spotMap = new Map(spotsList.map(s => [s.id, s.name]));
+    const ownerMap = new Map(ownersList.map(o => [o.id, o.displayName]));
+    
+    return allMenus.map(m => ({
+      ...m,
+      spotName: spotMap.get(m.spotId),
+      ownerName: m.ownerId ? ownerMap.get(m.ownerId) : undefined,
+    }));
+  }
+
+  async hideSpot(id: string): Promise<Spot | undefined> {
+    const [updated] = await db.update(spots)
+      .set({ isHidden: true })
+      .where(eq(spots.id, id))
+      .returning();
+    return updated;
+  }
+
+  async unhideSpot(id: string): Promise<Spot | undefined> {
+    const [updated] = await db.update(spots)
+      .set({ isHidden: false })
+      .where(eq(spots.id, id))
+      .returning();
+    return updated;
+  }
+
+  async hideMenu(id: string): Promise<Menu | undefined> {
+    const [updated] = await db.update(menus)
+      .set({ isHidden: true })
+      .where(eq(menus.id, id))
+      .returning();
+    return updated;
+  }
+
+  async unhideMenu(id: string): Promise<Menu | undefined> {
+    const [updated] = await db.update(menus)
+      .set({ isHidden: false })
+      .where(eq(menus.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getPlatformStats(): Promise<{
+    totalUsers: number;
+    totalOwners: number;
+    pendingOwners: number;
+    activeSubscriptions: number;
+    totalSpots: number;
+    hiddenSpots: number;
+    totalMenus: number;
+    hiddenMenus: number;
+    totalViews: number;
+    totalFavorites: number;
+  }> {
+    const [userCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+    const [ownerCount] = await db.select({ count: sql<number>`count(*)::int` }).from(storeOwners);
+    const [pendingCount] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(storeOwners)
+      .where(eq(storeOwners.isApproved, false));
+    const [activeSubCount] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(storeOwners)
+      .where(eq(storeOwners.subscriptionStatus, 'active'));
+    const [spotCount] = await db.select({ count: sql<number>`count(*)::int` }).from(spots);
+    const [hiddenSpotCount] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(spots)
+      .where(eq(spots.isHidden, true));
+    const [menuCount] = await db.select({ count: sql<number>`count(*)::int` }).from(menus);
+    const [hiddenMenuCount] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(menus)
+      .where(eq(menus.isHidden, true));
+    const [viewCount] = await db.select({ count: sql<number>`count(*)::int` }).from(spotViews);
+    const [favCount] = await db.select({ count: sql<number>`count(*)::int` }).from(savedSpots);
+
+    return {
+      totalUsers: userCount.count,
+      totalOwners: ownerCount.count,
+      pendingOwners: pendingCount.count,
+      activeSubscriptions: activeSubCount.count,
+      totalSpots: spotCount.count,
+      hiddenSpots: hiddenSpotCount.count,
+      totalMenus: menuCount.count,
+      hiddenMenus: hiddenMenuCount.count,
+      totalViews: viewCount.count,
+      totalFavorites: favCount.count,
     };
   }
 }
