@@ -29,7 +29,7 @@ async function createProducts() {
 
     const monthlyPrice = await stripe.prices.create({
       product: product.id,
-      unit_amount: 1000000,
+      unit_amount: 10000,
       currency: 'jpy',
       recurring: { interval: 'month' },
       metadata: {
