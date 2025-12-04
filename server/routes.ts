@@ -405,9 +405,9 @@ export async function registerRoutes(
     }
   });
   
-  // ===== Owner Dashboard API (Subscription Required) =====
+  // ===== Owner Dashboard API (Free tier - CRUD operations) =====
   
-  app.get("/api/owner/spots", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.get("/api/owner/spots", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const spots = await storage.getSpotsByOwner(req.ownerId!);
       res.json(spots);
@@ -417,11 +417,12 @@ export async function registerRoutes(
     }
   });
   
-  app.post("/api/owner/spots", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.post("/api/owner/spots", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const data = insertSpotSchema.parse({
         ...req.body,
         ownerId: req.ownerId,
+        isPublished: false,
       });
       const spot = await storage.createSpot(data);
       res.status(201).json(spot);
@@ -434,14 +435,15 @@ export async function registerRoutes(
     }
   });
   
-  app.put("/api/owner/spots/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.put("/api/owner/spots/:id", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const spot = await storage.getSpot(req.params.id);
       if (!spot || spot.ownerId !== req.ownerId) {
         return res.status(404).json({ error: "店舗が見つかりません" });
       }
       
-      const updated = await storage.updateSpot(req.params.id, req.body);
+      const { isPublished, ...updateData } = req.body;
+      const updated = await storage.updateSpot(req.params.id, updateData);
       res.json(updated);
     } catch (error) {
       console.error("Error updating spot:", error);
@@ -449,7 +451,7 @@ export async function registerRoutes(
     }
   });
   
-  app.delete("/api/owner/spots/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.delete("/api/owner/spots/:id", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const spot = await storage.getSpot(req.params.id);
       if (!spot || spot.ownerId !== req.ownerId) {
@@ -464,7 +466,39 @@ export async function registerRoutes(
     }
   });
   
-  app.get("/api/owner/menus", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  // Publish spot (requires subscription)
+  app.post("/api/owner/spots/:id/publish", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.getSpot(req.params.id);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      
+      const updated = await storage.updateSpot(req.params.id, { isPublished: true });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error publishing spot:", error);
+      res.status(500).json({ error: "店舗の公開に失敗しました" });
+    }
+  });
+  
+  // Unpublish spot (requires subscription)
+  app.post("/api/owner/spots/:id/unpublish", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.getSpot(req.params.id);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(404).json({ error: "店舗が見つかりません" });
+      }
+      
+      const updated = await storage.updateSpot(req.params.id, { isPublished: false });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error unpublishing spot:", error);
+      res.status(500).json({ error: "店舗の非公開に失敗しました" });
+    }
+  });
+  
+  app.get("/api/owner/menus", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const menus = await storage.getMenusByOwner(req.ownerId!);
       res.json(menus);
@@ -474,7 +508,7 @@ export async function registerRoutes(
     }
   });
   
-  app.post("/api/owner/menus", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.post("/api/owner/menus", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const spot = await storage.getSpot(req.body.spotId);
       if (!spot || spot.ownerId !== req.ownerId) {
@@ -484,6 +518,7 @@ export async function registerRoutes(
       const data = insertMenuSchema.parse({
         ...req.body,
         ownerId: req.ownerId,
+        isPublished: false,
       });
       const menu = await storage.createMenu(data);
       res.status(201).json(menu);
@@ -496,7 +531,7 @@ export async function registerRoutes(
     }
   });
   
-  app.put("/api/owner/menus/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.put("/api/owner/menus/:id", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const menus = await storage.getMenusByOwner(req.ownerId!);
       const menu = menus.find(m => m.id === req.params.id);
@@ -504,7 +539,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "メニューが見つかりません" });
       }
       
-      const updated = await storage.updateMenu(req.params.id, req.body);
+      const { isPublished, ...updateData } = req.body;
+      const updated = await storage.updateMenu(req.params.id, updateData);
       res.json(updated);
     } catch (error) {
       console.error("Error updating menu:", error);
@@ -512,7 +548,7 @@ export async function registerRoutes(
     }
   });
   
-  app.delete("/api/owner/menus/:id", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+  app.delete("/api/owner/menus/:id", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const menus = await storage.getMenusByOwner(req.ownerId!);
       const menu = menus.find(m => m.id === req.params.id);
@@ -525,6 +561,40 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting menu:", error);
       res.status(500).json({ error: "メニューの削除に失敗しました" });
+    }
+  });
+  
+  // Publish menu (requires subscription)
+  app.post("/api/owner/menus/:id/publish", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getMenusByOwner(req.ownerId!);
+      const menu = menus.find(m => m.id === req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      
+      const updated = await storage.updateMenu(req.params.id, { isPublished: true });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error publishing menu:", error);
+      res.status(500).json({ error: "メニューの公開に失敗しました" });
+    }
+  });
+  
+  // Unpublish menu (requires subscription)
+  app.post("/api/owner/menus/:id/unpublish", ownerAuth, activeSubscriptionRequired, async (req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getMenusByOwner(req.ownerId!);
+      const menu = menus.find(m => m.id === req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      
+      const updated = await storage.updateMenu(req.params.id, { isPublished: false });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error unpublishing menu:", error);
+      res.status(500).json({ error: "メニューの非公開に失敗しました" });
     }
   });
   
