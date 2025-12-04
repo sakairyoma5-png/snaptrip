@@ -1,25 +1,25 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AestheticTagList, type AestheticType } from "@/components/AestheticTag";
+import type { AestheticType } from "@/components/AestheticTag";
 import { SpotCard, type Spot as SpotType } from "@/components/SpotCard";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
-import { Settings, Heart, MapPin, Camera, Star, ChevronRight } from "lucide-react";
+import { Settings, Heart, MapPin, Camera, Star, ChevronRight, User, LogIn } from "lucide-react";
 import { getSpotImage } from "@/lib/api";
 import type { Spot } from "@shared/schema";
 
 import botanicalCafe from "@assets/generated_images/botanical_bright_café_interior.png";
 
-const DEMO_USER_ID = "demo-user";
-
-const mockUser = {
-  name: "Yuki",
-  avatar: "",
-  favoriteAesthetics: ["korean" as const, "minimal" as const, "bright" as const],
-};
+interface UserData {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
 
 function mapSpotToCard(spot: Spot): SpotType {
   return {
@@ -36,19 +36,82 @@ function mapSpotToCard(spot: Spot): SpotType {
 }
 
 export function ProfilePage() {
+  const [, setLocation] = useLocation();
   const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
+  const [user, setUser] = useState<UserData | null>(() => {
+    const userData = localStorage.getItem("userData");
+    const token = localStorage.getItem("userToken");
+    if (userData && token) {
+      try {
+        return JSON.parse(userData);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    const checkUser = () => {
+      const userData = localStorage.getItem("userData");
+      const token = localStorage.getItem("userToken");
+      if (userData && token) {
+        try {
+          setUser(JSON.parse(userData));
+        } catch {
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
+    };
+
+    window.addEventListener("user-state-changed", checkUser);
+    window.addEventListener("storage", checkUser);
+
+    return () => {
+      window.removeEventListener("user-state-changed", checkUser);
+      window.removeEventListener("storage", checkUser);
+    };
+  }, []);
 
   const { data: allSpots = [] } = useQuery<Spot[]>({
     queryKey: ["/api/spots"],
   });
 
-  const savedSpots = allSpots.slice(0, 3);
-  const visitedSpots = allSpots.slice(0, 1);
+  if (!user) {
+    return (
+      <div className="pb-20">
+        <div className="p-4 flex flex-col items-center justify-center min-h-[60vh] space-y-6">
+          <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
+            <User className="h-10 w-10 text-muted-foreground" />
+          </div>
+          <div className="text-center space-y-2">
+            <h1 className="text-xl font-bold">マイページ</h1>
+            <p className="text-muted-foreground">
+              ログインすると、お気に入りのスポットや訪問履歴を保存できます
+            </p>
+          </div>
+          <Button 
+            onClick={() => setLocation("/login")}
+            className="gap-2"
+            data-testid="button-login-prompt"
+          >
+            <LogIn className="h-4 w-4" />
+            ログイン / 新規登録
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const savedSpots: Spot[] = [];
+  const visitedSpots: Spot[] = [];
 
   const stats = {
-    visited: visitedSpots.length,
-    saved: savedSpots.length,
-    photos: 42,
+    visited: 0,
+    saved: 0,
+    photos: 0,
   };
 
   const spotDetail = selectedSpot
@@ -68,14 +131,14 @@ export function ProfilePage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Avatar className="h-16 w-16">
-              <AvatarImage src={mockUser.avatar} />
+              <AvatarImage src={user.avatarUrl || undefined} />
               <AvatarFallback className="bg-primary text-primary-foreground text-xl">
-                {mockUser.name[0]}
+                {(user.displayName || user.username).charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <h1 className="text-xl font-bold">{mockUser.name}</h1>
-              <p className="text-sm text-muted-foreground">@yuki_snaptrip</p>
+              <h1 className="text-xl font-bold">{user.displayName || user.username}</h1>
+              <p className="text-sm text-muted-foreground">@{user.username}</p>
             </div>
           </div>
           <Button variant="ghost" size="icon" data-testid="button-settings">
@@ -118,7 +181,7 @@ export function ProfilePage() {
               <ChevronRight className="h-3 w-3 ml-1" />
             </Button>
           </div>
-          <AestheticTagList tags={mockUser.favoriteAesthetics} />
+          <p className="text-sm text-muted-foreground">まだ好みスタイルが設定されていません</p>
         </Card>
 
         <Tabs defaultValue="saved" className="w-full">
@@ -134,15 +197,22 @@ export function ProfilePage() {
           </TabsList>
           
           <TabsContent value="saved" className="mt-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {savedSpots.map((spot) => (
-                <SpotCard
-                  key={spot.id}
-                  spot={mapSpotToCard(spot)}
-                  onClick={() => setSelectedSpot(mapSpotToCard(spot))}
-                />
-              ))}
-            </div>
+            {savedSpots.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {savedSpots.map((spot) => (
+                  <SpotCard
+                    key={spot.id}
+                    spot={mapSpotToCard(spot)}
+                    onClick={() => setSelectedSpot(mapSpotToCard(spot))}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Card className="p-8 text-center">
+                <Heart className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">まだ保存したスポットはありません</p>
+              </Card>
+            )}
           </TabsContent>
           
           <TabsContent value="visited" className="mt-4">
