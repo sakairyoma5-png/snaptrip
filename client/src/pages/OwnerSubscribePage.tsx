@@ -130,7 +130,7 @@ export function OwnerSubscribePage() {
             </CardHeader>
             <CardContent>
               <div className="mb-6">
-                <span className="text-4xl font-bold">¥2,980</span>
+                <span className="text-4xl font-bold">¥10,000</span>
                 <span className="text-muted-foreground">/月</span>
               </div>
               
