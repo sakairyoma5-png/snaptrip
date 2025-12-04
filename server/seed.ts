@@ -19,6 +19,7 @@ const spotData = [
     instagramScore: 92,
     isNew: true,
     isTrending: true,
+    isPublished: true,
   },
   {
     name: "ダークルーム",
@@ -35,6 +36,7 @@ const spotData = [
     instagramScore: 88,
     isNew: false,
     isTrending: true,
+    isPublished: true,
   },
   {
     name: "グリーンハウス",
@@ -51,6 +53,7 @@ const spotData = [
     instagramScore: 95,
     isNew: false,
     isTrending: true,
+    isPublished: true,
   },
   {
     name: "ピンクパレス",
@@ -67,6 +70,7 @@ const spotData = [
     instagramScore: 90,
     isNew: true,
     isTrending: false,
+    isPublished: true,
   },
   {
     name: "ファクトリー",
@@ -83,6 +87,7 @@ const spotData = [
     instagramScore: 85,
     isNew: false,
     isTrending: false,
+    isPublished: true,
   },
   {
     name: "禅カフェ",
@@ -99,6 +104,7 @@ const spotData = [
     instagramScore: 94,
     isNew: false,
     isTrending: true,
+    isPublished: true,
   },
 ];
 
@@ -115,12 +121,12 @@ export async function seedDatabase() {
   console.log(`Inserted ${insertedSpots.length} spots`);
 
   const menuData = [
-    { spotId: insertedSpots[0].id, name: "ラテアート スペシャル", description: "バリスタが一杯ずつ丁寧に描くラテアート", imageUrl: "/images/latte-art.png", price: 680, category: "drink", isNew: true, isTrending: true },
-    { spotId: insertedSpots[5].id, name: "抹茶ティラミス", description: "宇治抹茶を使用した和洋折衷デザート", imageUrl: "/images/matcha-tiramisu.png", price: 850, category: "dessert", isNew: false, isTrending: true },
-    { spotId: insertedSpots[3].id, name: "季節のフルーツパフェ", description: "旬のフルーツをたっぷり使った映えパフェ", imageUrl: "/images/strawberry-parfait.png", price: 1200, category: "dessert", isNew: true, isTrending: false },
-    { spotId: insertedSpots[4].id, name: "アボカドクロワッサン", description: "焼きたてクロワッサンにアボカドと半熟卵", imageUrl: "/images/croissant-sandwich.png", price: 980, category: "food", isNew: false, isTrending: false },
-    { spotId: insertedSpots[2].id, name: "コールドブリュー", description: "12時間かけて抽出したすっきりアイスコーヒー", imageUrl: "/images/iced-coffee.png", price: 580, category: "drink", isNew: true, isTrending: false },
-    { spotId: insertedSpots[0].id, name: "フレッシュフルーツタルト", description: "サクサクタルトに新鮮フルーツをたっぷり", imageUrl: "/images/fruit-tart.png", price: 750, category: "dessert", isNew: false, isTrending: true },
+    { spotId: insertedSpots[0].id, name: "ラテアート スペシャル", description: "バリスタが一杯ずつ丁寧に描くラテアート", imageUrl: "/images/latte-art.png", price: 680, category: "drink", isNew: true, isTrending: true, isPublished: true },
+    { spotId: insertedSpots[5].id, name: "抹茶ティラミス", description: "宇治抹茶を使用した和洋折衷デザート", imageUrl: "/images/matcha-tiramisu.png", price: 850, category: "dessert", isNew: false, isTrending: true, isPublished: true },
+    { spotId: insertedSpots[3].id, name: "季節のフルーツパフェ", description: "旬のフルーツをたっぷり使った映えパフェ", imageUrl: "/images/strawberry-parfait.png", price: 1200, category: "dessert", isNew: true, isTrending: false, isPublished: true },
+    { spotId: insertedSpots[4].id, name: "アボカドクロワッサン", description: "焼きたてクロワッサンにアボカドと半熟卵", imageUrl: "/images/croissant-sandwich.png", price: 980, category: "food", isNew: false, isTrending: false, isPublished: true },
+    { spotId: insertedSpots[2].id, name: "コールドブリュー", description: "12時間かけて抽出したすっきりアイスコーヒー", imageUrl: "/images/iced-coffee.png", price: 580, category: "drink", isNew: true, isTrending: false, isPublished: true },
+    { spotId: insertedSpots[0].id, name: "フレッシュフルーツタルト", description: "サクサクタルトに新鮮フルーツをたっぷり", imageUrl: "/images/fruit-tart.png", price: 750, category: "dessert", isNew: false, isTrending: true, isPublished: true },
   ];
 
   const insertedMenus = await db.insert(menus).values(menuData).returning();
@@ -152,4 +158,10 @@ export async function approveExistingOwners() {
     .set({ isApproved: true })
     .where(eq(storeOwners.isApproved, false));
   console.log("Approved existing owners");
+}
+
+export async function publishExistingContent() {
+  await db.update(spots).set({ isPublished: true }).where(eq(spots.isPublished, false));
+  await db.update(menus).set({ isPublished: true }).where(eq(menus.isPublished, false));
+  console.log("Published existing spots and menus");
 }
