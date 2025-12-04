@@ -3,11 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AestheticTagList, type AestheticType } from "./AestheticTag";
-import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed } from "lucide-react";
+import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed, CheckCircle } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Menu } from "@shared/schema";
 import { getMenuImage } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 interface SpotDetail {
   id: string;
@@ -44,9 +47,91 @@ const categoryColors: Record<string, string> = {
   food: "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300",
 };
 
+function getUserId(): string | null {
+  const userData = localStorage.getItem("userData");
+  if (userData) {
+    try {
+      return JSON.parse(userData).id;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }: SpotDetailModalProps) {
-  const [liked, setLiked] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
+  const { toast } = useToast();
+  const userId = getUserId();
+
+  const { data: savedStatus } = useQuery<{ saved: boolean }>({
+    queryKey: ["/api/users", userId, "saved", spot?.id],
+    enabled: !!userId && !!spot && open,
+  });
+
+  const { data: visitedSpots = [] } = useQuery<{ id: string }[]>({
+    queryKey: ["/api/users", userId, "visited"],
+    enabled: !!userId && open,
+  });
+
+  const liked = savedStatus?.saved ?? false;
+  const visited = spot ? visitedSpots.some(v => v.id === spot.id) : false;
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!userId || !spot) throw new Error("Not logged in or no spot");
+      if (liked) {
+        await apiRequest("DELETE", `/api/users/${userId}/saved/${spot.id}`);
+      } else {
+        await apiRequest("POST", `/api/users/${userId}/saved`, { spotId: spot.id });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "saved"] });
+      toast({ title: liked ? "保存を解除しました" : "スポットを保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラーが発生しました", variant: "destructive" });
+    },
+  });
+
+  const visitMutation = useMutation({
+    mutationFn: async () => {
+      if (!userId || !spot) throw new Error("Not logged in or no spot");
+      await apiRequest("POST", `/api/users/${userId}/visited`, { spotId: spot.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "visited"] });
+      toast({ title: "訪問履歴に追加しました" });
+    },
+    onError: () => {
+      toast({ title: "エラーが発生しました", variant: "destructive" });
+    },
+  });
+
+  const handleLike = () => {
+    if (!userId) {
+      toast({
+        title: "ログインが必要です",
+        description: "スポットを保存するにはログインしてください",
+        variant: "destructive",
+      });
+      return;
+    }
+    saveMutation.mutate();
+  };
+
+  const handleVisited = () => {
+    if (!userId) {
+      toast({
+        title: "ログインが必要です",
+        description: "訪問履歴を記録するにはログインしてください",
+        variant: "destructive",
+      });
+      return;
+    }
+    visitMutation.mutate();
+  };
 
   if (!spot) return null;
 
@@ -69,7 +154,8 @@ export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }
                 "rounded-full bg-white/20 backdrop-blur-sm",
                 liked ? "text-red-500" : "text-white"
               )}
-              onClick={() => setLiked(!liked)}
+              onClick={handleLike}
+              disabled={saveMutation.isPending}
               data-testid="button-detail-like"
             >
               <Heart className={cn("h-5 w-5", liked && "fill-current")} />
@@ -191,12 +277,25 @@ export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick }
             )}
 
             <div className="flex gap-2 pt-2">
-              <Button className="flex-1" onClick={onClose} data-testid="button-close">
-                閉じる
+              <Button 
+                variant={liked ? "default" : "outline"} 
+                className="flex-1" 
+                onClick={handleLike}
+                disabled={saveMutation.isPending}
+                data-testid="button-save"
+              >
+                <Heart className={cn("h-4 w-4 mr-2", liked && "fill-current")} />
+                {liked ? "保存済み" : "保存"}
               </Button>
-              <Button variant="outline" className="flex-1" data-testid="button-save">
-                <Heart className="h-4 w-4 mr-2" />
-                保存
+              <Button 
+                variant={visited ? "default" : "outline"} 
+                className="flex-1" 
+                onClick={handleVisited}
+                disabled={visitMutation.isPending || visited}
+                data-testid="button-visited"
+              >
+                <CheckCircle className={cn("h-4 w-4 mr-2", visited && "fill-current")} />
+                {visited ? "訪問済み" : "訪問した"}
               </Button>
             </div>
           </div>

@@ -99,7 +99,23 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `AI_INTEGRATIONS_OPENAI_BASE_URL` - OpenAI API URL
 - `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI APIキー
 
+### ユーザーお気に入り・訪問履歴API
+- `GET /api/users/:userId/saved` - 保存済みスポット一覧
+- `POST /api/users/:userId/saved` - スポット保存
+- `GET /api/users/:userId/saved/:spotId` - 保存状態確認
+- `DELETE /api/users/:userId/saved/:spotId` - スポット保存解除
+- `GET /api/users/:userId/visited` - 訪問済みスポット一覧
+- `POST /api/users/:userId/visited` - 訪問履歴追加
+- `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
+
 ## 最近の変更
+- 2025-12-04: ユーザー向け機能を追加
+  - スポットのお気に入り保存/解除機能（SpotCard、SpotDetailModal）
+  - 訪問履歴記録機能（SpotDetailModal）
+  - 好みスタイル編集機能（ProfilePage）
+  - プロフィールページで保存済み・訪問済みスポットを表示
+  - React Queryを使用した状態管理とキャッシュ
+
 - 2025-12-03: 一般ユーザー認証機能を追加
   - ユーザー登録・ログイン・ログアウト機能
   - ヘッダーにユーザーアバターメニュー（ログイン中）/ ログインボタン表示
