@@ -24,6 +24,10 @@ const aestheticStyles: Record<AestheticType, { bg: string; label: string }> = {
   zen: { bg: "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300", label: "和風" },
 };
 
+export const aestheticLabels: Record<AestheticType, string> = Object.fromEntries(
+  Object.entries(aestheticStyles).map(([key, value]) => [key, value.label])
+) as Record<AestheticType, string>;
+
 interface AestheticTagProps {
   type: AestheticType;
   size?: "sm" | "default";

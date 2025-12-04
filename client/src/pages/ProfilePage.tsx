@@ -1,16 +1,20 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { AestheticType } from "@/components/AestheticTag";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AestheticTagList, type AestheticType, aestheticLabels } from "@/components/AestheticTag";
 import { SpotCard, type Spot as SpotType } from "@/components/SpotCard";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
-import { Settings, Heart, MapPin, Camera, Star, ChevronRight, User, LogIn } from "lucide-react";
+import { Settings, Heart, MapPin, Camera, Star, ChevronRight, User, LogIn, Loader2 } from "lucide-react";
 import { getSpotImage } from "@/lib/api";
-import type { Spot } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Spot, User as UserType, aestheticTypes } from "@shared/schema";
 
 import botanicalCafe from "@assets/generated_images/botanical_bright_café_interior.png";
 
@@ -19,6 +23,7 @@ interface UserData {
   username: string;
   displayName: string | null;
   avatarUrl: string | null;
+  favoriteAesthetics?: string[];
 }
 
 function mapSpotToCard(spot: Spot): SpotType {
@@ -35,9 +40,20 @@ function mapSpotToCard(spot: Spot): SpotType {
   };
 }
 
+const ALL_AESTHETICS: AestheticType[] = [
+  "korean", "moody", "bright", "minimal", "botanical", 
+  "industrial", "vintage", "pastel", "zen"
+];
+
 export function ProfilePage() {
   const [, setLocation] = useLocation();
   const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
+  const [showAestheticsModal, setShowAestheticsModal] = useState(false);
+  const [selectedAesthetics, setSelectedAesthetics] = useState<AestheticType[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
   const [user, setUser] = useState<UserData | null>(() => {
     const userData = localStorage.getItem("userData");
     const token = localStorage.getItem("userToken");
@@ -75,9 +91,53 @@ export function ProfilePage() {
     };
   }, []);
 
-  const { data: allSpots = [] } = useQuery<Spot[]>({
-    queryKey: ["/api/spots"],
+  const { data: savedSpots = [], isLoading: savedLoading } = useQuery<Spot[]>({
+    queryKey: ["/api/users", user?.id, "saved"],
+    enabled: !!user?.id,
   });
+
+  const { data: visitedSpots = [], isLoading: visitedLoading } = useQuery<Spot[]>({
+    queryKey: ["/api/users", user?.id, "visited"],
+    enabled: !!user?.id,
+  });
+
+  const openAestheticsModal = () => {
+    setSelectedAesthetics((user?.favoriteAesthetics || []) as AestheticType[]);
+    setShowAestheticsModal(true);
+  };
+
+  const handleAestheticToggle = (aesthetic: AestheticType) => {
+    setSelectedAesthetics(prev => 
+      prev.includes(aesthetic)
+        ? prev.filter(a => a !== aesthetic)
+        : [...prev, aesthetic]
+    );
+  };
+
+  const handleSaveAesthetics = async () => {
+    if (!user) return;
+    
+    setIsSaving(true);
+    try {
+      await apiRequest("PUT", `/api/users/${user.id}/aesthetics`, { 
+        aesthetics: selectedAesthetics 
+      });
+      
+      const newUserData = { ...user, favoriteAesthetics: selectedAesthetics };
+      localStorage.setItem("userData", JSON.stringify(newUserData));
+      setUser(newUserData);
+      
+      toast({ title: "好みスタイルを更新しました" });
+      setShowAestheticsModal(false);
+    } catch (error) {
+      toast({
+        title: "エラーが発生しました",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -105,12 +165,9 @@ export function ProfilePage() {
     );
   }
 
-  const savedSpots: Spot[] = [];
-  const visitedSpots: Spot[] = [];
-
   const stats = {
-    visited: 0,
-    saved: 0,
+    visited: visitedSpots.length,
+    saved: savedSpots.length,
     photos: 0,
   };
 
@@ -176,12 +233,22 @@ export function ProfilePage() {
               <Star className="h-4 w-4 text-primary" />
               あなたの好みスタイル
             </h2>
-            <Button variant="ghost" size="sm" className="text-xs" data-testid="button-edit-preferences">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="text-xs" 
+              onClick={openAestheticsModal}
+              data-testid="button-edit-preferences"
+            >
               編集
               <ChevronRight className="h-3 w-3 ml-1" />
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">まだ好みスタイルが設定されていません</p>
+          {user.favoriteAesthetics && user.favoriteAesthetics.length > 0 ? (
+            <AestheticTagList tags={user.favoriteAesthetics as AestheticType[]} />
+          ) : (
+            <p className="text-sm text-muted-foreground">まだ好みスタイルが設定されていません</p>
+          )}
         </Card>
 
         <Tabs defaultValue="saved" className="w-full">
@@ -197,13 +264,18 @@ export function ProfilePage() {
           </TabsList>
           
           <TabsContent value="saved" className="mt-4">
-            {savedSpots.length > 0 ? (
+            {savedLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : savedSpots.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {savedSpots.map((spot) => (
                   <SpotCard
                     key={spot.id}
                     spot={mapSpotToCard(spot)}
                     onClick={() => setSelectedSpot(mapSpotToCard(spot))}
+                    initialSaved={true}
                   />
                 ))}
               </div>
@@ -216,7 +288,11 @@ export function ProfilePage() {
           </TabsContent>
           
           <TabsContent value="visited" className="mt-4">
-            {visitedSpots.length > 0 ? (
+            {visitedLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : visitedSpots.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {visitedSpots.map((spot) => (
                   <SpotCard
@@ -241,6 +317,45 @@ export function ProfilePage() {
         open={!!selectedSpot}
         onClose={() => setSelectedSpot(null)}
       />
+
+      <Dialog open={showAestheticsModal} onOpenChange={setShowAestheticsModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>好みスタイルを編集</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {ALL_AESTHETICS.map((aesthetic) => (
+              <label
+                key={aesthetic}
+                className="flex items-center gap-3 p-2 rounded-lg hover-elevate cursor-pointer"
+              >
+                <Checkbox
+                  checked={selectedAesthetics.includes(aesthetic)}
+                  onCheckedChange={() => handleAestheticToggle(aesthetic)}
+                  data-testid={`checkbox-aesthetic-${aesthetic}`}
+                />
+                <span className="flex-1">{aestheticLabels[aesthetic]}</span>
+              </label>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setShowAestheticsModal(false)}
+              data-testid="button-cancel-aesthetics"
+            >
+              キャンセル
+            </Button>
+            <Button 
+              onClick={handleSaveAesthetics}
+              disabled={isSaving}
+              data-testid="button-save-aesthetics"
+            >
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

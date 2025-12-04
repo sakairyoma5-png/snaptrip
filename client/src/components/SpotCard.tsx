@@ -1,8 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { AestheticTag, type AestheticType } from "./AestheticTag";
 import { MapPin, Heart, Star } from "lucide-react";
-import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 export interface Spot {
   id: string;
@@ -20,10 +22,64 @@ interface SpotCardProps {
   spot: Spot;
   onClick?: () => void;
   rank?: number;
+  initialSaved?: boolean;
 }
 
-export function SpotCard({ spot, onClick, rank }: SpotCardProps) {
-  const [liked, setLiked] = useState(false);
+function getUserId(): string | null {
+  const userData = localStorage.getItem("userData");
+  if (userData) {
+    try {
+      return JSON.parse(userData).id;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function SpotCard({ spot, onClick, rank, initialSaved }: SpotCardProps) {
+  const { toast } = useToast();
+  const userId = getUserId();
+
+  const { data: savedStatus } = useQuery<{ saved: boolean }>({
+    queryKey: ["/api/users", userId, "saved", spot.id],
+    enabled: !!userId,
+  });
+
+  const liked = initialSaved ?? savedStatus?.saved ?? false;
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!userId) throw new Error("Not logged in");
+      if (liked) {
+        await apiRequest("DELETE", `/api/users/${userId}/saved/${spot.id}`);
+      } else {
+        await apiRequest("POST", `/api/users/${userId}/saved`, { spotId: spot.id });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "saved"] });
+      toast({ title: liked ? "保存を解除しました" : "スポットを保存しました" });
+    },
+    onError: () => {
+      toast({ title: "エラーが発生しました", variant: "destructive" });
+    },
+  });
+
+  const handleLike = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    
+    if (!userId) {
+      toast({
+        title: "ログインが必要です",
+        description: "スポットを保存するにはログインしてください",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    saveMutation.mutate();
+  };
 
   return (
     <Card
@@ -54,12 +110,11 @@ export function SpotCard({ spot, onClick, rank }: SpotCardProps) {
         <button
           className={cn(
             "absolute top-3 right-3 p-2 rounded-full bg-white/20 backdrop-blur-sm transition-colors",
-            liked ? "text-red-500" : "text-white"
+            liked ? "text-red-500" : "text-white",
+            saveMutation.isPending && "opacity-50 cursor-not-allowed"
           )}
-          onClick={(e) => {
-            e.stopPropagation();
-            setLiked(!liked);
-          }}
+          onClick={handleLike}
+          disabled={saveMutation.isPending}
           data-testid={`button-like-${spot.id}`}
         >
           <Heart className={cn("h-5 w-5", liked && "fill-current")} />
