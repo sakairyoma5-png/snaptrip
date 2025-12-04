@@ -649,7 +649,7 @@ export class DatabaseStorage implements IStorage {
 
   async getAllSpotsWithOwner(): Promise<(Spot & { ownerName?: string })[]> {
     const allSpots = await db.select().from(spots).orderBy(desc(spots.createdAt));
-    const ownerIds = [...new Set(allSpots.filter(s => s.ownerId).map(s => s.ownerId!))];
+    const ownerIds = Array.from(new Set(allSpots.filter(s => s.ownerId).map(s => s.ownerId!)));
     
     if (ownerIds.length === 0) {
       return allSpots.map(s => ({ ...s, ownerName: undefined }));
@@ -666,8 +666,8 @@ export class DatabaseStorage implements IStorage {
 
   async getAllMenusWithSpot(): Promise<(Menu & { spotName?: string; ownerName?: string })[]> {
     const allMenus = await db.select().from(menus).orderBy(desc(menus.createdAt));
-    const spotIds = [...new Set(allMenus.map(m => m.spotId))];
-    const ownerIds = [...new Set(allMenus.filter(m => m.ownerId).map(m => m.ownerId!))];
+    const spotIds = Array.from(new Set(allMenus.map(m => m.spotId)));
+    const ownerIds = Array.from(new Set(allMenus.filter(m => m.ownerId).map(m => m.ownerId!)));
     
     const spotsList = spotIds.length > 0 
       ? await db.select().from(spots).where(inArray(spots.id, spotIds))

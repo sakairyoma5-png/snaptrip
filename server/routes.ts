@@ -19,6 +19,7 @@ const JWT_SECRET = (() => {
 interface AuthRequest extends Request {
   ownerId?: string;
   userId?: string;
+  adminId?: string;
 }
 
 async function ownerAuth(req: AuthRequest, res: Response, next: NextFunction) {
@@ -67,6 +68,26 @@ async function userAuth(req: AuthRequest, res: Response, next: NextFunction) {
       return res.status(401).json({ error: "無効なトークン" });
     }
     req.userId = decoded.userId;
+    next();
+  } catch {
+    return res.status(401).json({ error: "無効なトークン" });
+  }
+}
+
+async function adminAuth(req: AuthRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "管理者認証が必要です" });
+  }
+
+  const token = authHeader.substring(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { adminId: string };
+    const admin = await storage.getAdmin(decoded.adminId);
+    if (!admin) {
+      return res.status(401).json({ error: "無効なトークン" });
+    }
+    req.adminId = decoded.adminId;
     next();
   } catch {
     return res.status(401).json({ error: "無効なトークン" });
@@ -877,6 +898,200 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching insights:", error);
       res.status(500).json({ error: "インサイトの取得に失敗しました" });
+    }
+  });
+
+  // ===== Admin API =====
+  
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ error: "メールアドレスとパスワードを入力してください" });
+      }
+      
+      const admin = await storage.getAdminByEmail(email);
+      if (!admin) {
+        return res.status(401).json({ error: "認証に失敗しました" });
+      }
+      
+      const validPassword = await bcrypt.compare(password, admin.password);
+      if (!validPassword) {
+        return res.status(401).json({ error: "認証に失敗しました" });
+      }
+      
+      const token = jwt.sign({ adminId: admin.id }, JWT_SECRET, { expiresIn: "1d" });
+      
+      res.json({
+        admin: {
+          id: admin.id,
+          email: admin.email,
+          displayName: admin.displayName,
+          role: admin.role,
+        },
+        token,
+      });
+    } catch (error) {
+      console.error("Error admin login:", error);
+      res.status(500).json({ error: "ログインに失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/me", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const admin = await storage.getAdmin(req.adminId!);
+      if (!admin) {
+        return res.status(404).json({ error: "管理者が見つかりません" });
+      }
+      res.json({
+        id: admin.id,
+        email: admin.email,
+        displayName: admin.displayName,
+        role: admin.role,
+      });
+    } catch (error) {
+      console.error("Error fetching admin:", error);
+      res.status(500).json({ error: "管理者情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/stats", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const stats = await storage.getPlatformStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+      res.status(500).json({ error: "統計情報の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/owners", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const owners = await storage.getAllOwners();
+      res.json(owners.map(o => ({
+        id: o.id,
+        email: o.email,
+        displayName: o.displayName,
+        phone: o.phone,
+        subscriptionStatus: o.subscriptionStatus,
+        isApproved: o.isApproved,
+        createdAt: o.createdAt,
+      })));
+    } catch (error) {
+      console.error("Error fetching owners:", error);
+      res.status(500).json({ error: "オーナー一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/owners/pending", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const owners = await storage.getPendingOwners();
+      res.json(owners.map(o => ({
+        id: o.id,
+        email: o.email,
+        displayName: o.displayName,
+        phone: o.phone,
+        createdAt: o.createdAt,
+      })));
+    } catch (error) {
+      console.error("Error fetching pending owners:", error);
+      res.status(500).json({ error: "保留中オーナーの取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/owners/:id/approve", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const owner = await storage.approveOwner(req.params.id);
+      if (!owner) {
+        return res.status(404).json({ error: "オーナーが見つかりません" });
+      }
+      res.json({ success: true, owner: { id: owner.id, email: owner.email, isApproved: owner.isApproved } });
+    } catch (error) {
+      console.error("Error approving owner:", error);
+      res.status(500).json({ error: "オーナーの承認に失敗しました" });
+    }
+  });
+
+  app.delete("/api/admin/owners/:id", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.rejectOwner(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error rejecting owner:", error);
+      res.status(500).json({ error: "オーナーの削除に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/spots", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const spots = await storage.getAllSpotsWithOwner();
+      res.json(spots);
+    } catch (error) {
+      console.error("Error fetching spots:", error);
+      res.status(500).json({ error: "スポット一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/spots/:id/hide", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.hideSpot(req.params.id);
+      if (!spot) {
+        return res.status(404).json({ error: "スポットが見つかりません" });
+      }
+      res.json({ success: true, spot });
+    } catch (error) {
+      console.error("Error hiding spot:", error);
+      res.status(500).json({ error: "スポットの非表示に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/spots/:id/unhide", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const spot = await storage.unhideSpot(req.params.id);
+      if (!spot) {
+        return res.status(404).json({ error: "スポットが見つかりません" });
+      }
+      res.json({ success: true, spot });
+    } catch (error) {
+      console.error("Error unhiding spot:", error);
+      res.status(500).json({ error: "スポットの表示に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/menus", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const menus = await storage.getAllMenusWithSpot();
+      res.json(menus);
+    } catch (error) {
+      console.error("Error fetching menus:", error);
+      res.status(500).json({ error: "メニュー一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/menus/:id/hide", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const menu = await storage.hideMenu(req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      res.json({ success: true, menu });
+    } catch (error) {
+      console.error("Error hiding menu:", error);
+      res.status(500).json({ error: "メニューの非表示に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/menus/:id/unhide", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const menu = await storage.unhideMenu(req.params.id);
+      if (!menu) {
+        return res.status(404).json({ error: "メニューが見つかりません" });
+      }
+      res.json({ success: true, menu });
+    } catch (error) {
+      console.error("Error unhiding menu:", error);
+      res.status(500).json({ error: "メニューの表示に失敗しました" });
     }
   });
 
