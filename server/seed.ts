@@ -1,5 +1,7 @@
 import { db } from "./db";
-import { spots, menus } from "@shared/schema";
+import { spots, menus, admins, storeOwners } from "@shared/schema";
+import bcrypt from "bcryptjs";
+import { eq } from "drizzle-orm";
 
 const spotData = [
   {
@@ -125,4 +127,29 @@ export async function seedDatabase() {
   console.log(`Inserted ${insertedMenus.length} menus`);
 
   console.log("Database seeded successfully!");
+}
+
+export async function seedAdmin() {
+  const existingAdmin = await db.select().from(admins).where(eq(admins.email, "admin@snaptrip.jp"));
+  if (existingAdmin.length > 0) {
+    console.log("Admin already exists, skipping...");
+    return;
+  }
+
+  const hashedPassword = await bcrypt.hash("admin123", 10);
+  await db.insert(admins).values({
+    email: "admin@snaptrip.jp",
+    password: hashedPassword,
+    displayName: "管理者",
+    role: "admin",
+  });
+  console.log("Admin user created: admin@snaptrip.jp / admin123");
+}
+
+export async function approveExistingOwners() {
+  const result = await db
+    .update(storeOwners)
+    .set({ isApproved: true })
+    .where(eq(storeOwners.isApproved, false));
+  console.log("Approved existing owners");
 }

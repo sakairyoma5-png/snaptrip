@@ -15,6 +15,8 @@ import { OwnerLoginPage } from "@/pages/OwnerLoginPage";
 import { OwnerRegisterPage } from "@/pages/OwnerRegisterPage";
 import { OwnerSubscribePage } from "@/pages/OwnerSubscribePage";
 import { OwnerDashboardPage } from "@/pages/OwnerDashboardPage";
+import { AdminLoginPage } from "@/pages/AdminLoginPage";
+import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import NotFound from "@/pages/not-found";
 
 interface UserData {
@@ -67,11 +69,23 @@ function OwnerRouter() {
   );
 }
 
+function AdminRouter() {
+  return (
+    <Switch>
+      <Route path="/admin/login" component={AdminLoginPage} />
+      <Route path="/admin/dashboard" component={AdminDashboardPage} />
+      <Route path="/admin" component={AdminLoginPage} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
 function AppLayout() {
   const [location, setLocation] = useLocation();
   const [activeNav, setActiveNav] = useState<NavItem>("home");
 
   const isOwnerRoute = location.startsWith("/owner");
+  const isAdminRoute = location.startsWith("/admin");
 
   useEffect(() => {
     const pathToNav: Record<string, NavItem> = {
@@ -93,6 +107,10 @@ function AppLayout() {
     setLocation(navToPath[item]);
     setActiveNav(item);
   };
+
+  if (isAdminRoute) {
+    return <AdminRouter />;
+  }
 
   if (isOwnerRoute) {
     return <OwnerRouter />;
