@@ -1,7 +1,7 @@
-import { Home, Compass, MessageCircle, User } from "lucide-react";
+import { Home, Compass, MessageCircle, User, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type NavItem = "home" | "discover" | "chat" | "profile";
+type NavItem = "home" | "discover" | "map" | "chat" | "profile";
 
 interface BottomNavProps {
   active: NavItem;
@@ -11,6 +11,7 @@ interface BottomNavProps {
 const navItems: { id: NavItem; icon: typeof Home; label: string }[] = [
   { id: "home", icon: Home, label: "ホーム" },
   { id: "discover", icon: Compass, label: "発見" },
+  { id: "map", icon: MapPin, label: "マップ" },
   { id: "chat", icon: MessageCircle, label: "AIチャット" },
   { id: "profile", icon: User, label: "マイページ" },
 ];

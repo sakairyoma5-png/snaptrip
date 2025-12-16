@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AestheticTagList, type AestheticType } from "./AestheticTag";
-import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed, CheckCircle } from "lucide-react";
+import { MapPin, Star, Heart, Share2, Clock, Camera, UtensilsCrossed, CheckCircle, Navigation } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import type { Menu } from "@shared/schema";
@@ -19,12 +19,18 @@ interface SpotDetail {
   images: string[];
   location: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   aesthetics: AestheticType[];
   rating: number;
   instagramScore: number;
   description: string;
   hours: string;
   features: string[];
+}
+
+function getGoogleMapsDirectionsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }
 
 interface SpotDetailModalProps {
@@ -233,10 +239,28 @@ export function SpotDetailModal({ spot, menus = [], open, onClose, onMenuClick, 
             <div className="space-y-2">
               <div className="flex items-start gap-2 text-sm">
                 <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                <div>
+                <div className="flex-1">
                   <p>{spot.location}</p>
                   <p className="text-muted-foreground">{spot.address}</p>
                 </div>
+                {spot.latitude && spot.longitude && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                    asChild
+                  >
+                    <a 
+                      href={getGoogleMapsDirectionsUrl(spot.latitude, spot.longitude)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="button-directions"
+                    >
+                      <Navigation className="h-4 w-4 mr-1" />
+                      案内
+                    </a>
+                  </Button>
+                )}
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <Clock className="h-4 w-4 text-muted-foreground shrink-0" />

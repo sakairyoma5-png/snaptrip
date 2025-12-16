@@ -11,6 +11,7 @@ import { DiscoverPage } from "@/pages/DiscoverPage";
 import { ChatPage } from "@/pages/ChatPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { LoginPage } from "@/pages/LoginPage";
+import { MapPage } from "@/pages/MapPage";
 import { OwnerLoginPage } from "@/pages/OwnerLoginPage";
 import { OwnerRegisterPage } from "@/pages/OwnerRegisterPage";
 import { OwnerSubscribePage } from "@/pages/OwnerSubscribePage";
@@ -38,7 +39,7 @@ export const UserContext = createContext<UserContextType>({
   logout: () => {},
 });
 
-type NavItem = "home" | "discover" | "chat" | "profile";
+type NavItem = "home" | "discover" | "map" | "chat" | "profile";
 
 export function useUser() {
   return useContext(UserContext);
@@ -49,6 +50,7 @@ function UserRouter() {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/discover" component={DiscoverPage} />
+      <Route path="/map" component={MapPage} />
       <Route path="/chat" component={ChatPage} />
       <Route path="/profile" component={ProfilePage} />
       <Route path="/login" component={LoginPage} />
@@ -91,6 +93,7 @@ function AppLayout() {
     const pathToNav: Record<string, NavItem> = {
       "/": "home",
       "/discover": "discover",
+      "/map": "map",
       "/chat": "chat",
       "/profile": "profile",
     };
@@ -101,6 +104,7 @@ function AppLayout() {
     const navToPath: Record<NavItem, string> = {
       home: "/",
       discover: "/discover",
+      map: "/map",
       chat: "/chat",
       profile: "/profile",
     };
