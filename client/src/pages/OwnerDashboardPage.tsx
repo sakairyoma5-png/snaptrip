@@ -73,6 +73,8 @@ export function OwnerDashboardPage() {
     address: "",
     hours: "",
     aesthetics: [] as string[],
+    latitude: "",
+    longitude: "",
   });
 
   const [menuForm, setMenuForm] = useState({
@@ -315,10 +317,16 @@ export function OwnerDashboardPage() {
         ? `/api/owner/spots/${editingSpot.id}`
         : "/api/owner/spots";
       
+      const payload = {
+        ...spotForm,
+        latitude: spotForm.latitude ? parseFloat(spotForm.latitude) : null,
+        longitude: spotForm.longitude ? parseFloat(spotForm.longitude) : null,
+      };
+      
       const res = await fetch(url, {
         method: editingSpot ? "PUT" : "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify(spotForm),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -445,6 +453,8 @@ export function OwnerDashboardPage() {
       address: "",
       hours: "",
       aesthetics: [],
+      latitude: "",
+      longitude: "",
     });
   };
 
@@ -470,6 +480,8 @@ export function OwnerDashboardPage() {
       address: spot.address || "",
       hours: spot.hours || "",
       aesthetics: spot.aesthetics || [],
+      latitude: spot.latitude?.toString() || "",
+      longitude: spot.longitude?.toString() || "",
     });
     setIsSpotDialogOpen(true);
   };
@@ -621,6 +633,33 @@ export function OwnerDashboardPage() {
                         placeholder="東京都渋谷区..."
                       />
                     </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>緯度（マップ表示用）</Label>
+                        <Input
+                          type="number"
+                          step="any"
+                          value={spotForm.latitude}
+                          onChange={(e) => setSpotForm({ ...spotForm, latitude: e.target.value })}
+                          placeholder="35.6762"
+                          data-testid="input-spot-latitude"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>経度（マップ表示用）</Label>
+                        <Input
+                          type="number"
+                          step="any"
+                          value={spotForm.longitude}
+                          onChange={(e) => setSpotForm({ ...spotForm, longitude: e.target.value })}
+                          placeholder="139.6503"
+                          data-testid="input-spot-longitude"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Google Mapsで店舗を検索し、URLから座標をコピーできます（例: @35.6762,139.6503）
+                    </p>
                     <div className="space-y-2">
                       <Label>営業時間</Label>
                       <Input
