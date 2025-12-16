@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users } from "lucide-react";
+import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users, Globe, GlobeLock, Lock, Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import type { Spot, Menu } from "@shared/schema";
 
@@ -133,15 +134,130 @@ export function OwnerDashboardPage() {
     if (data) {
       const parsed = JSON.parse(data);
       setOwnerData(parsed);
-      
-      if (parsed.subscriptionStatus !== "active") {
-        setLocation("/owner/subscribe");
-        return;
-      }
     }
 
     fetchData();
   }, []);
+
+  const hasActiveSubscription = ownerData?.subscriptionStatus === "active";
+
+  const handlePublishSpot = async (spotId: string) => {
+    try {
+      const res = await fetch(`/api/owner/spots/${spotId}/publish`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+
+      if (res.status === 403) {
+        toast({
+          title: "サブスクリプションが必要です",
+          description: "公開機能を利用するには、プロプランへのアップグレードが必要です",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error("公開に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "店舗を公開しました",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUnpublishSpot = async (spotId: string) => {
+    try {
+      const res = await fetch(`/api/owner/spots/${spotId}/unpublish`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+
+      if (!res.ok) {
+        throw new Error("非公開に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "店舗を非公開にしました",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handlePublishMenu = async (menuId: string) => {
+    try {
+      const res = await fetch(`/api/owner/menus/${menuId}/publish`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+
+      if (res.status === 403) {
+        toast({
+          title: "サブスクリプションが必要です",
+          description: "公開機能を利用するには、プロプランへのアップグレードが必要です",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error("公開に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "メニューを公開しました",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUnpublishMenu = async (menuId: string) => {
+    try {
+      const res = await fetch(`/api/owner/menus/${menuId}/unpublish`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+
+      if (!res.ok) {
+        throw new Error("非公開に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "メニューを非公開にしました",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -393,6 +509,28 @@ export function OwnerDashboardPage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-8">
+        {!hasActiveSubscription && (
+          <Card className="mb-6 border-primary/50 bg-primary/5">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-medium">無料プランをご利用中</p>
+                    <p className="text-sm text-muted-foreground">プロプランにアップグレードして、店舗・メニューを公開しましょう</p>
+                  </div>
+                </div>
+                <Link href="/owner/subscribe">
+                  <Button className="gap-2" data-testid="button-upgrade">
+                    <Lock className="h-4 w-4" />
+                    プロプランにアップグレード
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <div className="mb-6">
           <h1 className="text-2xl font-bold">こんにちは、{ownerData?.displayName}さん</h1>
           <p className="text-muted-foreground">店舗とメニューを管理できます</p>
@@ -540,7 +678,20 @@ export function OwnerDashboardPage() {
                           className="w-24 h-24 object-cover rounded-lg"
                         />
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold truncate">{spot.name}</h3>
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-semibold truncate">{spot.name}</h3>
+                            {spot.isPublished ? (
+                              <Badge variant="default" className="text-xs gap-1">
+                                <Globe className="h-3 w-3" />
+                                公開中
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs gap-1">
+                                <GlobeLock className="h-3 w-3" />
+                                下書き
+                              </Badge>
+                            )}
+                          </div>
                           <p className="text-sm text-muted-foreground">{spot.location}</p>
                           <div className="flex flex-wrap gap-1 mt-2">
                             {(spot.aesthetics || []).slice(0, 3).map((a) => (
@@ -548,6 +699,29 @@ export function OwnerDashboardPage() {
                                 {aestheticOptions.find(o => o.value === a)?.label || a}
                               </span>
                             ))}
+                          </div>
+                          <div className="flex gap-2 mt-2">
+                            {spot.isPublished ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleUnpublishSpot(spot.id)}
+                                data-testid={`button-unpublish-spot-${spot.id}`}
+                              >
+                                非公開にする
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => handlePublishSpot(spot.id)}
+                                className="gap-1"
+                                data-testid={`button-publish-spot-${spot.id}`}
+                              >
+                                {!hasActiveSubscription && <Lock className="h-3 w-3" />}
+                                公開する
+                              </Button>
+                            )}
                           </div>
                         </div>
                         <div className="flex flex-col gap-1">
@@ -704,24 +878,62 @@ export function OwnerDashboardPage() {
                           alt={menu.name}
                           className="w-full h-32 object-cover rounded-lg mb-3"
                         />
-                        <h3 className="font-semibold">{menu.name}</h3>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-semibold">{menu.name}</h3>
+                          {menu.isPublished ? (
+                            <Badge variant="default" className="text-xs gap-1">
+                              <Globe className="h-3 w-3" />
+                              公開中
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs gap-1">
+                              <GlobeLock className="h-3 w-3" />
+                              下書き
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-sm text-muted-foreground">{spot?.name}</p>
                         <p className="text-primary font-medium mt-1">¥{menu.price.toLocaleString()}</p>
-                        <div className="flex justify-end gap-1 mt-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditMenu(menu)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteMenu(menu.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                        <div className="flex items-center justify-between mt-3">
+                          <div>
+                            {menu.isPublished ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleUnpublishMenu(menu.id)}
+                                data-testid={`button-unpublish-menu-${menu.id}`}
+                              >
+                                非公開にする
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => handlePublishMenu(menu.id)}
+                                className="gap-1"
+                                data-testid={`button-publish-menu-${menu.id}`}
+                              >
+                                {!hasActiveSubscription && <Lock className="h-3 w-3" />}
+                                公開する
+                              </Button>
+                            )}
+                          </div>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditMenu(menu)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteMenu(menu.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
@@ -732,6 +944,24 @@ export function OwnerDashboardPage() {
           </TabsContent>
 
           <TabsContent value="insights">
+            {!hasActiveSubscription ? (
+              <Card>
+                <CardContent className="py-16 text-center">
+                  <Lock className="h-16 w-16 mx-auto mb-6 text-muted-foreground/50" />
+                  <h3 className="text-xl font-semibold mb-2">インサイトはプロプラン限定</h3>
+                  <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+                    店舗の閲覧数、お気に入り数、訪問数などの詳細な分析データにアクセスできます。プロプランにアップグレードして、ビジネスを成長させましょう。
+                  </p>
+                  <Link href="/owner/subscribe">
+                    <Button className="gap-2" data-testid="button-upgrade-insights">
+                      <Sparkles className="h-4 w-4" />
+                      プロプランにアップグレード
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-lg font-semibold">アクセス分析</h2>
               <Select
@@ -1029,6 +1259,8 @@ export function OwnerDashboardPage() {
                   </Card>
                 )}
               </div>
+            )}
+              </>
             )}
           </TabsContent>
         </Tabs>
