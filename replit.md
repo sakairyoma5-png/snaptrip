@@ -143,6 +143,15 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
 
 ## 最近の変更
+- 2025-12-16: マップベースのスポット発見機能を追加
+  - Leaflet（react-leaflet）による地図表示機能
+  - spots テーブルに latitude/longitude フィールドを追加
+  - 現在地取得機能（Geolocation API）
+  - 現在地から近い順でスポットをソート
+  - Google Maps ルート案内リンク（SpotDetailModal内）
+  - マップページ（/map）をボトムナビに追加（5項目に）
+  - 東京の実在座標で6つのスポットを更新
+
 - 2025-12-16: フリーミアムモデルへ移行
   - spots/menusにisPublishedフィールドを追加
   - 無料プラン: 店舗・メニューの作成・編集・削除（下書きとして保存）
