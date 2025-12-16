@@ -113,17 +113,23 @@ export function HomePage() {
     setActiveFilters(filters);
   };
 
-  const spotDetail = selectedSpot
-    ? {
-        ...selectedSpot,
-        images: [selectedSpot.image, koreanCafe],
-        address: "東京都" + selectedSpot.location + "3-21-5",
-        description:
-          "こだわりの空間で、上質なコーヒーと季節のスイーツをお楽しみください。自然光が差し込む開放的な空間で、フォトジェニックなひとときを。",
-        hours: "10:00 - 20:00（月曜定休）",
-        features: ["Wi-Fi", "電源席", "テラス", "ペット可"],
-      }
-    : null;
+  const getFullSpotData = () => {
+    if (!selectedSpot) return null;
+    const fullSpot = allSpots.find(s => s.id === selectedSpot.id);
+    return {
+      ...selectedSpot,
+      images: [selectedSpot.image, koreanCafe],
+      address: fullSpot?.address || "東京都" + selectedSpot.location + "3-21-5",
+      latitude: fullSpot?.latitude,
+      longitude: fullSpot?.longitude,
+      description: fullSpot?.description || 
+        "こだわりの空間で、上質なコーヒーと季節のスイーツをお楽しみください。自然光が差し込む開放的な空間で、フォトジェニックなひとときを。",
+      hours: fullSpot?.hours || "10:00 - 20:00（月曜定休）",
+      features: fullSpot?.features || ["Wi-Fi", "電源席", "テラス", "ペット可"],
+    };
+  };
+  
+  const spotDetail = getFullSpotData();
 
   const menuItems = trendingMenus.map((menu) => ({
     id: menu.id,

@@ -46,6 +46,8 @@ export const spots = pgTable("spots", {
   images: text("images").array(),
   location: text("location").notNull(),
   address: text("address"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
   hours: text("hours"),
   features: text("features").array(),
   aesthetics: text("aesthetics").array().notNull(),
