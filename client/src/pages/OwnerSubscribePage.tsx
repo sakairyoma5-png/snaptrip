@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Store, ArrowLeft, Check, CreditCard, Sparkles } from "lucide-react";
+import { Store, ArrowLeft, Check, CreditCard, Sparkles, X } from "lucide-react";
 
 interface StripeProduct {
   id: string;
@@ -88,13 +88,24 @@ export function OwnerSubscribePage() {
     }
   };
 
-  const features = [
-    "店舗情報の登録・編集",
-    "メニューの登録（写真付き）",
-    "映えランキングへの掲載",
-    "AIによる美的分析と露出",
-    "お気に入り・訪問データの確認",
-    "サポート対応",
+  const freeFeatures = [
+    { name: "店舗情報の登録・編集", included: true },
+    { name: "メニューの登録（写真付き）", included: true },
+    { name: "下書きとして保存", included: true },
+    { name: "店舗・メニューの公開", included: false },
+    { name: "映えランキングへの掲載", included: false },
+    { name: "インサイト・分析データ", included: false },
+  ];
+
+  const proFeatures = [
+    { name: "店舗情報の登録・編集", included: true },
+    { name: "メニューの登録（写真付き）", included: true },
+    { name: "下書きとして保存", included: true },
+    { name: "店舗・メニューの公開", included: true },
+    { name: "映えランキングへの掲載", included: true },
+    { name: "インサイト・分析データ", included: true },
+    { name: "AIによる美的分析と露出", included: true },
+    { name: "サポート対応", included: true },
   ];
 
   return (
@@ -118,14 +129,59 @@ export function OwnerSubscribePage() {
         </div>
 
         <div className="grid md:grid-cols-2 gap-6 mb-8">
-          <Card className="border-primary">
+          <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Store className="h-5 w-5" />
-                月額プラン
+                無料プラン
               </CardTitle>
               <CardDescription>
-                店舗を管理するためのすべての機能が含まれています
+                まずは無料で店舗情報を登録・管理
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-6">
+                <span className="text-4xl font-bold">¥0</span>
+                <span className="text-muted-foreground">/月</span>
+              </div>
+              
+              <ul className="space-y-3 mb-6">
+                {freeFeatures.map((feature, i) => (
+                  <li key={i} className="flex items-center gap-2 text-sm">
+                    {feature.included ? (
+                      <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                    ) : (
+                      <X className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                    )}
+                    <span className={feature.included ? "" : "text-muted-foreground"}>{feature.name}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <Link href="/owner/dashboard">
+                <Button
+                  className="w-full"
+                  size="lg"
+                  variant="outline"
+                  data-testid="button-go-to-dashboard"
+                >
+                  ダッシュボードへ
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="border-primary">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  プロプラン
+                </CardTitle>
+                <span className="text-xs bg-primary text-primary-foreground px-2 py-1 rounded-full">おすすめ</span>
+              </div>
+              <CardDescription>
+                店舗を公開してお客様にアピール
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -135,10 +191,10 @@ export function OwnerSubscribePage() {
               </div>
               
               <ul className="space-y-3 mb-6">
-                {features.map((feature, i) => (
+                {proFeatures.map((feature, i) => (
                   <li key={i} className="flex items-center gap-2 text-sm">
                     <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
-                    {feature}
+                    {feature.name}
                   </li>
                 ))}
               </ul>
@@ -160,39 +216,39 @@ export function OwnerSubscribePage() {
               </Button>
             </CardContent>
           </Card>
-
-          <Card className="bg-muted/50">
-            <CardHeader>
-              <CardTitle>なぜSnaptripに掲載？</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <h4 className="font-medium mb-1">Z世代へのリーチ</h4>
-                <p className="text-sm text-muted-foreground">
-                  Snaptripは写真映えを重視するZ世代ユーザー向けのアプリです。
-                </p>
-              </div>
-              <div>
-                <h4 className="font-medium mb-1">AI美的分析</h4>
-                <p className="text-sm text-muted-foreground">
-                  AIがお店の雰囲気を分析し、好みに合うユーザーにマッチングします。
-                </p>
-              </div>
-              <div>
-                <h4 className="font-medium mb-1">映えランキング</h4>
-                <p className="text-sm text-muted-foreground">
-                  ランキング上位のお店は多くのユーザーの目に留まります。
-                </p>
-              </div>
-              <div>
-                <h4 className="font-medium mb-1">簡単な管理</h4>
-                <p className="text-sm text-muted-foreground">
-                  店舗情報やメニューの更新がスマホから簡単にできます。
-                </p>
-              </div>
-            </CardContent>
-          </Card>
         </div>
+
+        <Card className="bg-muted/50 mb-8">
+          <CardHeader>
+            <CardTitle>なぜSnaptripに掲載？</CardTitle>
+          </CardHeader>
+          <CardContent className="grid md:grid-cols-2 gap-6">
+            <div>
+              <h4 className="font-medium mb-1">Z世代へのリーチ</h4>
+              <p className="text-sm text-muted-foreground">
+                Snaptripは写真映えを重視するZ世代ユーザー向けのアプリです。
+              </p>
+            </div>
+            <div>
+              <h4 className="font-medium mb-1">AI美的分析</h4>
+              <p className="text-sm text-muted-foreground">
+                AIがお店の雰囲気を分析し、好みに合うユーザーにマッチングします。
+              </p>
+            </div>
+            <div>
+              <h4 className="font-medium mb-1">映えランキング</h4>
+              <p className="text-sm text-muted-foreground">
+                ランキング上位のお店は多くのユーザーの目に留まります。
+              </p>
+            </div>
+            <div>
+              <h4 className="font-medium mb-1">簡単な管理</h4>
+              <p className="text-sm text-muted-foreground">
+                店舗情報やメニューの更新がスマホから簡単にできます。
+              </p>
+            </div>
+          </CardContent>
+        </Card>
 
         <p className="text-center text-sm text-muted-foreground">
           ご不明な点がございましたら、お問い合わせください。

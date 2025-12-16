@@ -13,12 +13,19 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - **スポット検索**: フィルターと検索で好みのスポットを発見
 - **保存・訪問履歴**: お気に入りスポットの管理
 
-### 店舗オーナー向け機能（B2B）
-- **月額サブスクリプション**: ¥10,000/月でお店を掲載
-- **店舗管理**: 店舗情報の登録・編集
-- **メニュー管理**: メニューの登録・編集（写真付き）
-- **契約管理**: Stripeカスタマーポータルで請求管理
+### 店舗オーナー向け機能（B2B - フリーミアムモデル）
+
+#### 無料プラン（Free）
+- **店舗管理**: 店舗情報の登録・編集（下書きとして保存）
+- **メニュー管理**: メニューの登録・編集（写真付き・下書きとして保存）
+- **無制限の下書き作成**
+
+#### プロプラン（¥10,000/月）
+- 無料プランの全機能に加えて:
+- **店舗・メニューの公開**: 一般ユーザーに公開
+- **映えランキングへの掲載**
 - **インサイトダッシュボード**: 店舗・メニューの閲覧数、お気に入り数、訪問数を分析
+- **契約管理**: Stripeカスタマーポータルで請求管理
 
 ## 技術スタック
 - **フロントエンド**: React, TypeScript, Tailwind CSS, shadcn/ui
@@ -67,19 +74,27 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `GET /api/user/me` - ログイン中ユーザー情報取得（要認証）
 
 ### 店舗オーナー向けAPI
+
+#### 無料（認証のみ必要）
 - `POST /api/owner/register` - オーナー登録
 - `POST /api/owner/login` - オーナーログイン
 - `POST /api/owner/checkout` - サブスクリプション開始（要認証）
 - `POST /api/owner/portal` - Stripeカスタマーポータル（要認証）
-- `GET /api/owner/spots` - 自店舗一覧（要認証・要サブスクリプション）
-- `POST /api/owner/spots` - 店舗登録（要認証・要サブスクリプション）
-- `PUT /api/owner/spots/:id` - 店舗更新（要認証・要サブスクリプション）
-- `DELETE /api/owner/spots/:id` - 店舗削除（要認証・要サブスクリプション）
-- `GET /api/owner/menus` - 自メニュー一覧（要認証・要サブスクリプション）
-- `POST /api/owner/menus` - メニュー登録（要認証・要サブスクリプション）
-- `PUT /api/owner/menus/:id` - メニュー更新（要認証・要サブスクリプション）
-- `DELETE /api/owner/menus/:id` - メニュー削除（要認証・要サブスクリプション）
-- `GET /api/owner/insights` - インサイトデータ取得（要認証・要サブスクリプション）
+- `GET /api/owner/spots` - 自店舗一覧（要認証）
+- `POST /api/owner/spots` - 店舗登録（要認証、下書きとして作成）
+- `PUT /api/owner/spots/:id` - 店舗更新（要認証）
+- `DELETE /api/owner/spots/:id` - 店舗削除（要認証）
+- `GET /api/owner/menus` - 自メニュー一覧（要認証）
+- `POST /api/owner/menus` - メニュー登録（要認証、下書きとして作成）
+- `PUT /api/owner/menus/:id` - メニュー更新（要認証）
+- `DELETE /api/owner/menus/:id` - メニュー削除（要認証）
+
+#### プロプラン必須（認証+サブスクリプション必要）
+- `POST /api/owner/spots/:id/publish` - 店舗公開（要サブスクリプション）
+- `POST /api/owner/spots/:id/unpublish` - 店舗非公開（要サブスクリプション）
+- `POST /api/owner/menus/:id/publish` - メニュー公開（要サブスクリプション）
+- `POST /api/owner/menus/:id/unpublish` - メニュー非公開（要サブスクリプション）
+- `GET /api/owner/insights` - インサイトデータ取得（要サブスクリプション）
 
 ### アナリティクスAPI（公開）
 - `POST /api/analytics/spot-view` - スポット閲覧イベント記録
@@ -128,6 +143,15 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
 
 ## 最近の変更
+- 2025-12-16: フリーミアムモデルへ移行
+  - spots/menusにisPublishedフィールドを追加
+  - 無料プラン: 店舗・メニューの作成・編集・削除（下書きとして保存）
+  - プロプラン: 公開機能・インサイト機能へのアクセス
+  - 公開APIからisPublished=falseのコンテンツを自動フィルタリング
+  - オーナーダッシュボードに公開/非公開ボタンを追加
+  - サブスクリプションページを無料/プロプラン比較形式に更新
+  - 無料ユーザー向けアップグレード促進バナーを追加
+
 - 2025-12-04: 管理者機能を追加
   - adminsテーブルでプラットフォーム管理者を管理
   - 管理者ログイン・JWT認証（/admin/login）
