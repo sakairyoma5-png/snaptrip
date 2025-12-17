@@ -4,8 +4,6 @@ import { Link } from "wouter";
 import { HeroSection } from "@/components/HeroSection";
 import { RankingSection } from "@/components/RankingSection";
 import { MenuRankingSection } from "@/components/MenuRankingSection";
-import { SpotGrid } from "@/components/SpotGrid";
-import { FilterBar } from "@/components/FilterBar";
 import { UploadModal } from "@/components/UploadModal";
 import { SpotDetailModal } from "@/components/SpotDetailModal";
 import { MenuDetailModal } from "@/components/MenuDetailModal";
@@ -14,8 +12,7 @@ import type { AestheticType } from "@/components/AestheticTag";
 import { api, getSpotImage, getMenuImage } from "@/lib/api";
 import type { Spot, Menu, FeaturedCollection, Event } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { CalendarDays, Sparkles, ChevronRight } from "lucide-react";
+import { CalendarDays, Sparkles } from "lucide-react";
 
 import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
 
@@ -48,8 +45,6 @@ export function HomePage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState<AestheticType[]>([]);
 
   const { data: allSpots = [], isLoading: spotsLoading } = useQuery<Spot[]>({
     queryKey: ["/api/spots"],
@@ -98,42 +93,6 @@ export function HomePage() {
     },
   });
 
-  const filteredSpots = allSpots.filter((spot) => {
-    let matches = true;
-    
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      matches = matches && (
-        spot.name.toLowerCase().includes(q) ||
-        (spot.nameEn?.toLowerCase().includes(q) || false) ||
-        spot.location.toLowerCase().includes(q)
-      );
-    }
-    
-    if (activeFilters.length > 0) {
-      matches = matches && (spot.aesthetics || []).some((a) => activeFilters.includes(a as AestheticType));
-    }
-    
-    return matches;
-  });
-
-  const filteredMenus = allMenus.filter((menu) => {
-    if (!searchQuery) return false;
-    const q = searchQuery.toLowerCase();
-    return (
-      menu.name.toLowerCase().includes(q) ||
-      (menu.description?.toLowerCase().includes(q) || false) ||
-      menu.category.toLowerCase().includes(q)
-    );
-  });
-
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
-  };
-
-  const handleFilterChange = (filters: AestheticType[]) => {
-    setActiveFilters(filters);
-  };
 
   const getFullSpotData = () => {
     if (!selectedSpot) return null;
@@ -210,16 +169,6 @@ export function HomePage() {
     isTrending: menu.isTrending || false,
   }));
 
-  const searchedMenuItems = filteredMenus.map((menu) => ({
-    id: menu.id,
-    name: menu.name,
-    cafeName: getSpotNameById(menu.spotId),
-    image: getMenuImage(menu.imageUrl),
-    price: menu.price,
-    category: menu.category as "drink" | "dessert" | "food",
-    isNew: menu.isNew || false,
-    isTrending: menu.isTrending || false,
-  }));
 
   return (
     <div className="pb-20">
@@ -232,38 +181,6 @@ export function HomePage() {
       />
 
       <div className="py-6 space-y-6">
-        <RankingSection
-          title="今週のランキング"
-          icon="trending"
-          items={trendingSpots.map(mapSpotToRanking)}
-          onItemClick={(item) => {
-            const spot = allSpots.find((s) => s.id === item.id);
-            if (spot) setSelectedSpot(mapSpotToCard(spot));
-          }}
-        />
-
-        <RankingSection
-          title="新着スポット"
-          icon="sparkles"
-          items={newSpots.map(mapSpotToRanking)}
-          onItemClick={(item) => {
-            const spot = allSpots.find((s) => s.id === item.id);
-            if (spot) setSelectedSpot(mapSpotToCard(spot));
-          }}
-        />
-
-        <MenuRankingSection
-          title="新着メニュー"
-          items={newMenuItems}
-          onItemClick={(item) => handleMenuClick(item.id)}
-        />
-
-        <MenuRankingSection
-          title="人気メニューランキング"
-          items={menuItems}
-          onItemClick={(item) => handleMenuClick(item.id)}
-        />
-
         {activeFeatures.length > 0 && (
           <div className="px-4">
             <div className="flex items-center justify-between mb-4">
@@ -331,49 +248,38 @@ export function HomePage() {
             </div>
           </div>
         )}
-      </div>
 
-      <div id="discover">
-        <FilterBar
-          onSearch={handleSearch}
-          onFilterChange={handleFilterChange}
+        <RankingSection
+          title="今週のランキング"
+          icon="trending"
+          items={trendingSpots.map(mapSpotToRanking)}
+          onItemClick={(item) => {
+            const spot = allSpots.find((s) => s.id === item.id);
+            if (spot) setSelectedSpot(mapSpotToCard(spot));
+          }}
         />
 
-        {searchQuery && searchedMenuItems.length > 0 && (
-          <div className="px-4 mb-6">
-            <MenuRankingSection
-              title={`メニュー検索結果 (${searchedMenuItems.length}件)`}
-              items={searchedMenuItems}
-              onItemClick={(item) => handleMenuClick(item.id)}
-            />
-          </div>
-        )}
+        <RankingSection
+          title="新着スポット"
+          icon="sparkles"
+          items={newSpots.map(mapSpotToRanking)}
+          onItemClick={(item) => {
+            const spot = allSpots.find((s) => s.id === item.id);
+            if (spot) setSelectedSpot(mapSpotToCard(spot));
+          }}
+        />
 
-        {searchQuery && (
-          <div className="px-4 mb-2">
-            <h3 className="text-lg font-semibold text-foreground">
-              スポット検索結果 ({filteredSpots.length}件)
-            </h3>
-          </div>
-        )}
+        <MenuRankingSection
+          title="新着メニュー"
+          items={newMenuItems}
+          onItemClick={(item) => handleMenuClick(item.id)}
+        />
 
-        {filteredSpots.length > 0 ? (
-          <SpotGrid
-            spots={filteredSpots.map(mapSpotToCard)}
-            loading={spotsLoading}
-            onSpotClick={(spot) => setSelectedSpot(spot)}
-          />
-        ) : searchQuery ? (
-          <div className="px-4 py-8 text-center text-muted-foreground">
-            <p>該当するスポットが見つかりませんでした</p>
-          </div>
-        ) : (
-          <SpotGrid
-            spots={filteredSpots.map(mapSpotToCard)}
-            loading={spotsLoading}
-            onSpotClick={(spot) => setSelectedSpot(spot)}
-          />
-        )}
+        <MenuRankingSection
+          title="人気メニューランキング"
+          items={menuItems}
+          onItemClick={(item) => handleMenuClick(item.id)}
+        />
       </div>
 
       <UploadModal
@@ -381,7 +287,6 @@ export function HomePage() {
         onClose={() => setUploadOpen(false)}
         onAnalysisComplete={(result) => {
           console.log("Analysis complete:", result);
-          handleFilterChange(result.aesthetics as AestheticType[]);
         }}
       />
 
