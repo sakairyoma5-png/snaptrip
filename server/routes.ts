@@ -1165,5 +1165,294 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Featured Collections API (Admin) =====
+
+  app.get("/api/admin/features", adminAuth, async (_req: AuthRequest, res) => {
+    try {
+      const features = await storage.getFeaturedCollections();
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching features:", error);
+      res.status(500).json({ error: "特集一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/features", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const { title, description, imageUrl } = req.body;
+      if (!title || !imageUrl) {
+        return res.status(400).json({ error: "タイトルと画像URLは必須です" });
+      }
+      const feature = await storage.createFeaturedCollection({ title, description, imageUrl });
+      res.json(feature);
+    } catch (error) {
+      console.error("Error creating feature:", error);
+      res.status(500).json({ error: "特集の作成に失敗しました" });
+    }
+  });
+
+  app.put("/api/admin/features/:id", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const feature = await storage.updateFeaturedCollection(req.params.id, req.body);
+      if (!feature) {
+        return res.status(404).json({ error: "特集が見つかりません" });
+      }
+      res.json(feature);
+    } catch (error) {
+      console.error("Error updating feature:", error);
+      res.status(500).json({ error: "特集の更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/admin/features/:id", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteFeaturedCollection(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting feature:", error);
+      res.status(500).json({ error: "特集の削除に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/features/:id/applications", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getFeatureApplications(req.params.id);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching applications:", error);
+      res.status(500).json({ error: "応募一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/features/:featureId/applications/:id/approve", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const app = await storage.updateFeatureApplication(req.params.id, { status: "approved" });
+      if (!app) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      res.json({ success: true, application: app });
+    } catch (error) {
+      console.error("Error approving application:", error);
+      res.status(500).json({ error: "応募の承認に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/features/:featureId/applications/:id/reject", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const app = await storage.updateFeatureApplication(req.params.id, { status: "rejected" });
+      if (!app) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      res.json({ success: true, application: app });
+    } catch (error) {
+      console.error("Error rejecting application:", error);
+      res.status(500).json({ error: "応募の却下に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/features/:id/spots", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const spots = await storage.getFeatureSpots(req.params.id);
+      res.json(spots);
+    } catch (error) {
+      console.error("Error fetching feature spots:", error);
+      res.status(500).json({ error: "掲載スポットの取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/features/:id/spots", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const { spotId, order } = req.body;
+      if (!spotId) {
+        return res.status(400).json({ error: "スポットIDは必須です" });
+      }
+      const fs = await storage.addFeatureSpot({ featureId: req.params.id, spotId, order: order || 0 });
+      res.json(fs);
+    } catch (error) {
+      console.error("Error adding feature spot:", error);
+      res.status(500).json({ error: "スポットの追加に失敗しました" });
+    }
+  });
+
+  app.delete("/api/admin/features/:featureId/spots/:spotId", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.removeFeatureSpot(req.params.featureId, req.params.spotId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing feature spot:", error);
+      res.status(500).json({ error: "スポットの削除に失敗しました" });
+    }
+  });
+
+  // ===== Featured Collections API (Public) =====
+
+  app.get("/api/features", async (_req, res) => {
+    try {
+      const features = await storage.getPublishedFeaturedCollections();
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching features:", error);
+      res.status(500).json({ error: "特集一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/features/accepting", async (_req, res) => {
+    try {
+      const features = await storage.getAcceptingFeaturedCollections();
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching accepting features:", error);
+      res.status(500).json({ error: "応募可能な特集一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/features/:id", async (req, res) => {
+    try {
+      const feature = await storage.getFeaturedCollection(req.params.id);
+      if (!feature || !feature.isPublished) {
+        return res.status(404).json({ error: "特集が見つかりません" });
+      }
+      const spots = await storage.getFeatureSpots(req.params.id);
+      res.json({ feature, spots });
+    } catch (error) {
+      console.error("Error fetching feature:", error);
+      res.status(500).json({ error: "特集の取得に失敗しました" });
+    }
+  });
+
+  // ===== Feature Applications API (Owner) =====
+
+  app.get("/api/owner/feature-applications", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getFeatureApplicationsByOwner(req.ownerId!);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching applications:", error);
+      res.status(500).json({ error: "応募一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/owner/feature-applications", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const { featureId, spotId, message } = req.body;
+      if (!featureId || !spotId) {
+        return res.status(400).json({ error: "特集IDとスポットIDは必須です" });
+      }
+      
+      const spot = await storage.getSpot(spotId);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "このスポットへの応募権限がありません" });
+      }
+      
+      const app = await storage.createFeatureApplication({
+        featureId,
+        spotId,
+        ownerId: req.ownerId!,
+        message,
+      });
+      res.json(app);
+    } catch (error) {
+      console.error("Error creating application:", error);
+      res.status(500).json({ error: "応募の作成に失敗しました" });
+    }
+  });
+
+  app.delete("/api/owner/feature-applications/:id", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteFeatureApplication(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting application:", error);
+      res.status(500).json({ error: "応募の削除に失敗しました" });
+    }
+  });
+
+  // ===== Events API (Owner) =====
+
+  app.get("/api/owner/events", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const events = await storage.getEventsByOwner(req.ownerId!);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+      res.status(500).json({ error: "イベント一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/owner/events", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const { spotId, title, description, imageUrl, eventDate, endDate } = req.body;
+      if (!spotId || !title || !description || !imageUrl) {
+        return res.status(400).json({ error: "スポットID、タイトル、説明、画像URLは必須です" });
+      }
+      
+      const spot = await storage.getSpot(spotId);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "このスポットでのイベント作成権限がありません" });
+      }
+      
+      const event = await storage.createEvent({
+        spotId,
+        ownerId: req.ownerId!,
+        title,
+        description,
+        imageUrl,
+        eventDate: eventDate ? new Date(eventDate) : null,
+        endDate: endDate ? new Date(endDate) : null,
+      });
+      res.json(event);
+    } catch (error) {
+      console.error("Error creating event:", error);
+      res.status(500).json({ error: "イベントの作成に失敗しました" });
+    }
+  });
+
+  app.put("/api/owner/events/:id", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const event = await storage.getEvent(req.params.id);
+      if (!event || event.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "このイベントへの編集権限がありません" });
+      }
+      
+      const { eventDate, endDate, ...rest } = req.body;
+      const updateData: any = { ...rest };
+      if (eventDate !== undefined) updateData.eventDate = eventDate ? new Date(eventDate) : null;
+      if (endDate !== undefined) updateData.endDate = endDate ? new Date(endDate) : null;
+      
+      const updated = await storage.updateEvent(req.params.id, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating event:", error);
+      res.status(500).json({ error: "イベントの更新に失敗しました" });
+    }
+  });
+
+  app.delete("/api/owner/events/:id", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const event = await storage.getEvent(req.params.id);
+      if (!event || event.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "このイベントへの削除権限がありません" });
+      }
+      
+      await storage.deleteEvent(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ error: "イベントの削除に失敗しました" });
+    }
+  });
+
+  // ===== Events API (Public) =====
+
+  app.get("/api/events", async (_req, res) => {
+    try {
+      const events = await storage.getPublishedEvents();
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+      res.status(500).json({ error: "イベント一覧の取得に失敗しました" });
+    }
+  });
+
   return httpServer;
 }
