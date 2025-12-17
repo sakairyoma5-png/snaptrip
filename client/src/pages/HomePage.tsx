@@ -81,9 +81,9 @@ export function HomePage() {
   });
 
   const { data: activeFeatures = [] } = useQuery<(FeaturedCollection & { spotCount: number })[]>({
-    queryKey: ["/api/features/active"],
+    queryKey: ["/api/features"],
     queryFn: async () => {
-      const res = await fetch("/api/features/active");
+      const res = await fetch("/api/features");
       if (!res.ok) throw new Error("Failed to fetch features");
       return res.json();
     },
