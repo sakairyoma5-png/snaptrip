@@ -26,6 +26,12 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - **映えランキングへの掲載**
 - **インサイトダッシュボード**: 店舗・メニューの閲覧数、お気に入り数、訪問数を分析
 - **契約管理**: Stripeカスタマーポータルで請求管理
+- **特集コレクション応募**: 特集コレクションへの応募が可能
+- **イベント投稿**: イベントの作成・公開が可能
+
+### 追加マネタイズストリーム
+- **特集コレクション掲載**: ¥20,000（2-4週間）- 管理者が作成した特集への掲載
+- **イベント投稿**: ¥30,000/件 - イベント情報の公開
 
 ## 技術スタック
 - **フロントエンド**: React, TypeScript, Tailwind CSS, shadcn/ui
@@ -113,6 +119,28 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `POST /api/admin/unhide-menu/:id` - メニュー表示（要管理者認証）
 - `GET /api/admin/stats` - プラットフォーム統計（要管理者認証）
 
+### 特集コレクションAPI
+- `GET /api/features` - 公開中の特集一覧
+- `GET /api/features/:id` - 特集詳細（掲載スポット含む）
+- `POST /api/admin/features` - 特集作成（要管理者認証）
+- `PUT /api/admin/features/:id` - 特集更新（要管理者認証）
+- `DELETE /api/admin/features/:id` - 特集削除（要管理者認証）
+- `GET /api/admin/features/:id/applications` - 特集への応募一覧（要管理者認証）
+- `POST /api/admin/feature-applications/:id/approve` - 応募承認（要管理者認証）
+- `POST /api/admin/feature-applications/:id/reject` - 応募却下（要管理者認証）
+- `GET /api/owner/features` - 応募可能な特集一覧（要オーナー認証）
+- `GET /api/owner/feature-applications` - 自分の応募一覧（要オーナー認証）
+- `POST /api/owner/feature-applications` - 特集に応募（要プロプラン）
+- `POST /api/owner/feature-applications/:id/pay` - 承認済み応募の支払い（要プロプラン）
+
+### イベントAPI
+- `GET /api/events` - 公開中のイベント一覧
+- `GET /api/owner/events` - 自分のイベント一覧（要オーナー認証）
+- `POST /api/owner/events` - イベント作成（要プロプラン）
+- `PUT /api/owner/events/:id` - イベント更新（要プロプラン）
+- `DELETE /api/owner/events/:id` - イベント削除（要プロプラン）
+- `POST /api/owner/events/:id/pay` - イベント公開のための支払い（要プロプラン）
+
 ## 美的カテゴリ
 - `korean` - 韓国風
 - `moody` - ムーディー
@@ -143,6 +171,16 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
 - `PUT /api/users/:userId/aesthetics` - 好みスタイル更新
 
 ## 最近の変更
+- 2025-12-17: 特集コレクション・イベント投稿のマネタイズ機能を追加
+  - features, feature_applications, feature_spots, eventsテーブルを追加
+  - 管理者向け特集管理機能（作成・編集・削除・応募管理）
+  - applicationFee（応募料）とfeatureFee（掲載料）の設定機能
+  - オーナー向け特集応募・支払い機能（Stripe連携）
+  - オーナー向けイベント作成・支払い機能（¥30,000/件）
+  - ホームページに特集セクション・イベントセクションを追加
+  - 特集詳細ページ（/features/:id）を追加
+  - 応募フロー: pending → approved → paid (Stripe checkout)
+
 - 2025-12-16: マップベースのスポット発見機能を追加
   - Leaflet（react-leaflet）による地図表示機能
   - spots テーブルに latitude/longitude フィールドを追加
@@ -171,7 +209,7 @@ SnaptripはZ世代向けのAI搭載旅行・カフェ発見アプリです。写
   - store_ownersにisApproved追加（承認フロー）
   - spots/menusにisHidden追加（ソフトデリート方式）
   - 公開APIから非表示コンテンツを自動フィルタリング
-  - 初期管理者: admin@snaptrip.com / admin123
+  - 初期管理者: admin@snaptrip.jp / admin123
 
 - 2025-12-04: 店舗オーナー向けインサイトダッシュボードを追加
   - spot_views, menu_viewsテーブルでアナリティクスデータを収集
