@@ -120,6 +120,58 @@ export const menuViews = pgTable("menu_views", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 特集（運営が作成するキュレーションコンテンツ）
+export const featuredCollections = pgTable("featured_collections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url").notNull(),
+  isPublished: boolean("is_published").default(false),
+  isAcceptingApplications: boolean("is_accepting_applications").default(true),
+  applicationFee: integer("application_fee").default(0), // 応募は無料
+  featureFee: integer("feature_fee").default(20000), // 掲載料¥20,000
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 特集への応募
+export const featureApplications = pgTable("feature_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  featureId: varchar("feature_id").notNull().references(() => featuredCollections.id),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  ownerId: varchar("owner_id").notNull().references(() => storeOwners.id),
+  message: text("message"), // アピールポイント
+  status: text("status").default("pending"), // pending, approved, rejected, paid
+  isPaid: boolean("is_paid").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 特集に掲載されたスポット
+export const featureSpots = pgTable("feature_spots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  featureId: varchar("feature_id").notNull().references(() => featuredCollections.id),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  order: integer("order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// イベント投稿（店舗が有料で投稿）
+export const events = pgTable("events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  ownerId: varchar("owner_id").notNull().references(() => storeOwners.id),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  imageUrl: text("image_url").notNull(),
+  eventDate: timestamp("event_date"),
+  endDate: timestamp("end_date"),
+  price: integer("price").default(30000), // ¥30,000
+  isPaid: boolean("is_paid").default(false),
+  isPublished: boolean("is_published").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -174,6 +226,26 @@ export const insertMenuViewSchema = createInsertSchema(menuViews).omit({
   createdAt: true,
 });
 
+export const insertFeaturedCollectionSchema = createInsertSchema(featuredCollections).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFeatureApplicationSchema = createInsertSchema(featureApplications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFeatureSpotSchema = createInsertSchema(featureSpots).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEventSchema = createInsertSchema(events).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertAdmin = z.infer<typeof insertAdminSchema>;
@@ -194,6 +266,17 @@ export type InsertSpotView = z.infer<typeof insertSpotViewSchema>;
 export type SpotView = typeof spotViews.$inferSelect;
 export type InsertMenuView = z.infer<typeof insertMenuViewSchema>;
 export type MenuView = typeof menuViews.$inferSelect;
+export type InsertFeaturedCollection = z.infer<typeof insertFeaturedCollectionSchema>;
+export type FeaturedCollection = typeof featuredCollections.$inferSelect;
+export type InsertFeatureApplication = z.infer<typeof insertFeatureApplicationSchema>;
+export type FeatureApplication = typeof featureApplications.$inferSelect;
+export type InsertFeatureSpot = z.infer<typeof insertFeatureSpotSchema>;
+export type FeatureSpot = typeof featureSpots.$inferSelect;
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+export type Event = typeof events.$inferSelect;
+
+export const featureApplicationStatusTypes = ["pending", "approved", "rejected", "paid"] as const;
+export type FeatureApplicationStatus = typeof featureApplicationStatusTypes[number];
 
 export const aestheticTypes = [
   "korean", "moody", "bright", "minimal", "botanical", 
