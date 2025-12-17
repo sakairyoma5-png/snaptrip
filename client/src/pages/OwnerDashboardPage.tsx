@@ -52,6 +52,39 @@ interface InsightsData {
 
 const CHART_COLORS = ["#f97316", "#22c55e", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6"];
 
+interface FeaturedCollection {
+  id: string;
+  title: string;
+  description: string | null;
+  imageUrl: string;
+  isAcceptingApplications: boolean;
+  featureFee: number;
+}
+
+interface FeatureApplication {
+  id: string;
+  featureId: string;
+  spotId: string;
+  status: string;
+  message: string | null;
+  createdAt: string;
+  featureTitle?: string;
+  spotName?: string;
+}
+
+interface EventData {
+  id: string;
+  spotId: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  eventDate: string | null;
+  endDate: string | null;
+  isPaid: boolean;
+  isPublished: boolean;
+  spotName?: string;
+}
+
 export function OwnerDashboardPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -84,6 +117,24 @@ export function OwnerDashboardPage() {
     imageUrl: "",
     price: 0,
     category: "drink",
+  });
+
+  const [acceptingFeatures, setAcceptingFeatures] = useState<FeaturedCollection[]>([]);
+  const [myApplications, setMyApplications] = useState<FeatureApplication[]>([]);
+  const [myEvents, setMyEvents] = useState<EventData[]>([]);
+  const [isFeatureAppDialogOpen, setIsFeatureAppDialogOpen] = useState(false);
+  const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
+  const [selectedFeatureId, setSelectedFeatureId] = useState("");
+  const [selectedSpotId, setSelectedSpotId] = useState("");
+  const [applicationMessage, setApplicationMessage] = useState("");
+  const [editingEvent, setEditingEvent] = useState<EventData | null>(null);
+  const [eventForm, setEventForm] = useState({
+    spotId: "",
+    title: "",
+    description: "",
+    imageUrl: "",
+    eventDate: "",
+    endDate: "",
   });
 
   const getAuthHeaders = () => {
@@ -263,9 +314,12 @@ export function OwnerDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [spotsRes, menusRes] = await Promise.all([
+      const [spotsRes, menusRes, featuresRes, appsRes, eventsRes] = await Promise.all([
         fetch("/api/owner/spots", { headers: getAuthHeaders() }),
         fetch("/api/owner/menus", { headers: getAuthHeaders() }),
+        fetch("/api/features/accepting", { headers: getAuthHeaders() }),
+        fetch("/api/owner/feature-applications", { headers: getAuthHeaders() }),
+        fetch("/api/owner/events", { headers: getAuthHeaders() }),
       ]);
 
       if (spotsRes.ok) {
@@ -277,9 +331,141 @@ export function OwnerDashboardPage() {
         const menusData = await menusRes.json();
         setMenus(menusData);
       }
+
+      if (featuresRes.ok) {
+        const featuresData = await featuresRes.json();
+        setAcceptingFeatures(featuresData);
+      }
+
+      if (appsRes.ok) {
+        const appsData = await appsRes.json();
+        setMyApplications(appsData);
+      }
+
+      if (eventsRes.ok) {
+        const eventsData = await eventsRes.json();
+        setMyEvents(eventsData);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
     }
+  };
+
+  const handleApplyToFeature = async () => {
+    try {
+      const res = await fetch("/api/owner/feature-applications", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          featureId: selectedFeatureId,
+          spotId: selectedSpotId,
+          message: applicationMessage,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "応募に失敗しました");
+      }
+
+      toast({
+        title: "応募完了",
+        description: "特集への応募が完了しました。審査結果をお待ちください。",
+      });
+      setIsFeatureAppDialogOpen(false);
+      setSelectedFeatureId("");
+      setSelectedSpotId("");
+      setApplicationMessage("");
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleSaveEvent = async () => {
+    try {
+      const url = editingEvent
+        ? `/api/owner/events/${editingEvent.id}`
+        : "/api/owner/events";
+      
+      const res = await fetch(url, {
+        method: editingEvent ? "PUT" : "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          ...eventForm,
+          eventDate: eventForm.eventDate || null,
+          endDate: eventForm.endDate || null,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "保存に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: editingEvent ? "イベントを更新しました" : "イベントを作成しました",
+      });
+      setIsEventDialogOpen(false);
+      setEditingEvent(null);
+      setEventForm({
+        spotId: "",
+        title: "",
+        description: "",
+        imageUrl: "",
+        eventDate: "",
+        endDate: "",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    try {
+      const res = await fetch(`/api/owner/events/${eventId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+
+      if (!res.ok) {
+        throw new Error("削除に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "イベントを削除しました",
+      });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const resetEventForm = () => {
+    setEventForm({
+      spotId: "",
+      title: "",
+      description: "",
+      imageUrl: "",
+      eventDate: "",
+      endDate: "",
+    });
+    setEditingEvent(null);
   };
 
   const handleLogout = () => {
@@ -549,9 +735,17 @@ export function OwnerDashboardPage() {
         </div>
 
         <Tabs defaultValue="spots">
-          <TabsList className="mb-4">
+          <TabsList className="mb-4 flex-wrap gap-1">
             <TabsTrigger value="spots">店舗</TabsTrigger>
             <TabsTrigger value="menus">メニュー</TabsTrigger>
+            <TabsTrigger value="features" className="gap-1">
+              <Sparkles className="h-4 w-4" />
+              特集応募
+            </TabsTrigger>
+            <TabsTrigger value="events" className="gap-1">
+              <Image className="h-4 w-4" />
+              イベント
+            </TabsTrigger>
             <TabsTrigger value="insights" className="gap-1">
               <BarChart3 className="h-4 w-4" />
               インサイト
@@ -979,6 +1173,367 @@ export function OwnerDashboardPage() {
                   );
                 })}
               </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="features">
+            <div className="space-y-6">
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-semibold">応募可能な特集</h2>
+                  <Dialog open={isFeatureAppDialogOpen} onOpenChange={(open) => {
+                    setIsFeatureAppDialogOpen(open);
+                    if (!open) {
+                      setSelectedFeatureId("");
+                      setSelectedSpotId("");
+                      setApplicationMessage("");
+                    }
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button className="gap-2" data-testid="button-apply-feature">
+                        <Plus className="h-4 w-4" />
+                        特集に応募
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>特集への応募</DialogTitle>
+                        <DialogDescription>
+                          掲載したい特集と店舗を選択してください（掲載料: ¥20,000）
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div>
+                          <Label>特集を選択</Label>
+                          <Select value={selectedFeatureId} onValueChange={setSelectedFeatureId}>
+                            <SelectTrigger data-testid="select-feature">
+                              <SelectValue placeholder="特集を選択" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {acceptingFeatures.map((f) => (
+                                <SelectItem key={f.id} value={f.id}>
+                                  {f.title}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>店舗を選択</Label>
+                          <Select value={selectedSpotId} onValueChange={setSelectedSpotId}>
+                            <SelectTrigger data-testid="select-spot-for-feature">
+                              <SelectValue placeholder="店舗を選択" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {spots.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>アピールポイント（任意）</Label>
+                          <Textarea
+                            value={applicationMessage}
+                            onChange={(e) => setApplicationMessage(e.target.value)}
+                            placeholder="店舗の魅力やおすすめポイントをお書きください"
+                            data-testid="input-application-message"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setIsFeatureAppDialogOpen(false)}>
+                          キャンセル
+                        </Button>
+                        <Button
+                          onClick={handleApplyToFeature}
+                          disabled={!selectedFeatureId || !selectedSpotId}
+                          data-testid="button-submit-application"
+                        >
+                          応募する
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+                
+                {acceptingFeatures.length > 0 ? (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {acceptingFeatures.map((feature) => (
+                      <Card key={feature.id} className="hover-elevate">
+                        <CardContent className="py-4">
+                          <div className="flex gap-4">
+                            <img
+                              src={feature.imageUrl}
+                              alt={feature.title}
+                              className="w-20 h-20 rounded-lg object-cover"
+                            />
+                            <div className="flex-1">
+                              <p className="font-medium">{feature.title}</p>
+                              {feature.description && (
+                                <p className="text-sm text-muted-foreground line-clamp-2">{feature.description}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground mt-1">掲載料: ¥{feature.featureFee.toLocaleString()}</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      <Sparkles className="h-10 w-10 mx-auto mb-2 opacity-50" />
+                      <p>現在応募可能な特集はありません</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-semibold mb-4">応募履歴</h2>
+                {myApplications.length > 0 ? (
+                  <div className="space-y-3">
+                    {myApplications.map((app) => (
+                      <Card key={app.id}>
+                        <CardContent className="py-4">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex-1">
+                              <p className="font-medium">{app.featureTitle || "特集"}</p>
+                              <p className="text-sm text-muted-foreground">{app.spotName}</p>
+                              {app.status === "approved" && (
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  掲載料: ¥{(app.featureFee || 20000).toLocaleString()}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {app.status === "approved" && (
+                                <Button
+                                  size="sm"
+                                  onClick={async () => {
+                                    try {
+                                      const res = await fetch(`/api/owner/feature-applications/${app.id}/pay`, {
+                                        method: "POST",
+                                        headers: getAuthHeaders(),
+                                      });
+                                      if (!res.ok) {
+                                        const data = await res.json();
+                                        throw new Error(data.error || "支払い処理に失敗しました");
+                                      }
+                                      const data = await res.json();
+                                      if (data.url) {
+                                        window.location.href = data.url;
+                                      }
+                                    } catch (error: any) {
+                                      toast({
+                                        title: "エラー",
+                                        description: error.message,
+                                        variant: "destructive",
+                                      });
+                                    }
+                                  }}
+                                  data-testid={`button-pay-feature-${app.id}`}
+                                >
+                                  支払いへ進む
+                                </Button>
+                              )}
+                              <Badge variant={
+                                app.status === "approved" ? "default" :
+                                app.status === "rejected" ? "destructive" :
+                                app.status === "paid" ? "default" : "secondary"
+                              }>
+                                {app.status === "pending" ? "審査中" :
+                                 app.status === "approved" ? "承認済・支払い待ち" :
+                                 app.status === "rejected" ? "却下" :
+                                 app.status === "paid" ? "掲載中" : app.status}
+                              </Badge>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      <p>応募履歴はありません</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="events">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-semibold">イベント ({myEvents.length})</h2>
+              <Dialog open={isEventDialogOpen} onOpenChange={(open) => {
+                setIsEventDialogOpen(open);
+                if (!open) resetEventForm();
+              }}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2" data-testid="button-add-event">
+                    <Plus className="h-4 w-4" />
+                    イベントを作成
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>{editingEvent ? "イベントを編集" : "新しいイベントを作成"}</DialogTitle>
+                    <DialogDescription>
+                      イベント情報を入力してください（投稿料: ¥30,000）
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>開催店舗 *</Label>
+                      <Select value={eventForm.spotId} onValueChange={(v) => setEventForm({ ...eventForm, spotId: v })}>
+                        <SelectTrigger data-testid="select-event-spot">
+                          <SelectValue placeholder="店舗を選択" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {spots.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>イベント名 *</Label>
+                      <Input
+                        value={eventForm.title}
+                        onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                        placeholder="夏の限定メニューフェア"
+                        data-testid="input-event-title"
+                      />
+                    </div>
+                    <div>
+                      <Label>説明 *</Label>
+                      <Textarea
+                        value={eventForm.description}
+                        onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+                        placeholder="イベントの詳細"
+                        data-testid="input-event-description"
+                      />
+                    </div>
+                    <div>
+                      <Label>画像URL *</Label>
+                      <Input
+                        value={eventForm.imageUrl}
+                        onChange={(e) => setEventForm({ ...eventForm, imageUrl: e.target.value })}
+                        placeholder="https://..."
+                        data-testid="input-event-image"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>開始日</Label>
+                        <Input
+                          type="date"
+                          value={eventForm.eventDate}
+                          onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
+                          data-testid="input-event-start-date"
+                        />
+                      </div>
+                      <div>
+                        <Label>終了日</Label>
+                        <Input
+                          type="date"
+                          value={eventForm.endDate}
+                          onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value })}
+                          data-testid="input-event-end-date"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      className="w-full"
+                      onClick={handleSaveEvent}
+                      disabled={!eventForm.spotId || !eventForm.title || !eventForm.description || !eventForm.imageUrl}
+                      data-testid="button-save-event"
+                    >
+                      {editingEvent ? "更新" : "作成（¥30,000）"}
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {myEvents.length > 0 ? (
+              <div className="space-y-3">
+                {myEvents.map((event) => (
+                  <Card key={event.id}>
+                    <CardContent className="py-4">
+                      <div className="flex gap-4">
+                        <img
+                          src={event.imageUrl}
+                          alt={event.title}
+                          className="w-20 h-20 rounded-lg object-cover"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium">{event.title}</p>
+                            {event.isPublished ? (
+                              <Badge>公開中</Badge>
+                            ) : event.isPaid ? (
+                              <Badge variant="secondary">支払済・公開待ち</Badge>
+                            ) : (
+                              <Badge variant="outline">下書き</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">{event.spotName}</p>
+                          <p className="text-sm text-muted-foreground line-clamp-1">{event.description}</p>
+                          {event.eventDate && (
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(event.eventDate).toLocaleDateString("ja-JP")}
+                              {event.endDate && ` 〜 ${new Date(event.endDate).toLocaleDateString("ja-JP")}`}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setEditingEvent(event);
+                              setEventForm({
+                                spotId: event.spotId,
+                                title: event.title,
+                                description: event.description,
+                                imageUrl: event.imageUrl,
+                                eventDate: event.eventDate ? event.eventDate.split("T")[0] : "",
+                                endDate: event.endDate ? event.endDate.split("T")[0] : "",
+                              });
+                              setIsEventDialogOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteEvent(event.id)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <Image className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>イベントがありません</p>
+                  <p className="text-sm mt-2">イベントを作成して、ユーザーにお店をアピールしましょう</p>
+                </CardContent>
+              </Card>
             )}
           </TabsContent>
 

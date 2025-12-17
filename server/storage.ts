@@ -132,8 +132,9 @@ export interface IStorage {
   deleteFeaturedCollection(id: string): Promise<void>;
 
   // 特集応募
+  getFeatureApplication(id: string): Promise<FeatureApplication | undefined>;
   getFeatureApplications(featureId: string): Promise<(FeatureApplication & { spotName?: string; ownerName?: string })[]>;
-  getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string })[]>;
+  getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string; featureFee?: number })[]>;
   createFeatureApplication(data: InsertFeatureApplication): Promise<FeatureApplication>;
   updateFeatureApplication(id: string, data: Partial<InsertFeatureApplication>): Promise<FeatureApplication | undefined>;
   deleteFeatureApplication(id: string): Promise<void>;
@@ -852,6 +853,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 特集応募
+  async getFeatureApplication(id: string): Promise<FeatureApplication | undefined> {
+    const [app] = await db.select().from(featureApplications).where(eq(featureApplications.id, id));
+    return app;
+  }
+
   async getFeatureApplications(featureId: string): Promise<(FeatureApplication & { spotName?: string; ownerName?: string })[]> {
     const applications = await db.select().from(featureApplications)
       .where(eq(featureApplications.featureId, featureId))
@@ -869,7 +875,7 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string })[]> {
+  async getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string; featureFee?: number })[]> {
     const applications = await db.select().from(featureApplications)
       .where(eq(featureApplications.ownerId, ownerId))
       .orderBy(desc(featureApplications.createdAt));
@@ -881,6 +887,7 @@ export class DatabaseStorage implements IStorage {
         ...app,
         featureTitle: feature?.title,
         spotName: spot?.name,
+        featureFee: feature?.featureFee,
       };
     }));
     return result;

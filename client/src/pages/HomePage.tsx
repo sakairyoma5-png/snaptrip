@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { HeroSection } from "@/components/HeroSection";
 import { RankingSection } from "@/components/RankingSection";
 import { MenuRankingSection } from "@/components/MenuRankingSection";
@@ -11,7 +12,10 @@ import { MenuDetailModal } from "@/components/MenuDetailModal";
 import type { Spot as SpotType } from "@/components/SpotCard";
 import type { AestheticType } from "@/components/AestheticTag";
 import { api, getSpotImage, getMenuImage } from "@/lib/api";
-import type { Spot, Menu } from "@shared/schema";
+import type { Spot, Menu, FeaturedCollection, Event } from "@shared/schema";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { CalendarDays, Sparkles, ChevronRight } from "lucide-react";
 
 import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
 
@@ -74,6 +78,24 @@ export function HomePage() {
   const { data: allMenus = [] } = useQuery<Menu[]>({
     queryKey: ["/api/menus"],
     queryFn: () => api.menus.getAll(),
+  });
+
+  const { data: activeFeatures = [] } = useQuery<(FeaturedCollection & { spotCount: number })[]>({
+    queryKey: ["/api/features/active"],
+    queryFn: async () => {
+      const res = await fetch("/api/features/active");
+      if (!res.ok) throw new Error("Failed to fetch features");
+      return res.json();
+    },
+  });
+
+  const { data: upcomingEvents = [] } = useQuery<(Event & { spotName: string })[]>({
+    queryKey: ["/api/events"],
+    queryFn: async () => {
+      const res = await fetch("/api/events");
+      if (!res.ok) throw new Error("Failed to fetch events");
+      return res.json();
+    },
   });
 
   const filteredSpots = allSpots.filter((spot) => {
@@ -241,6 +263,74 @@ export function HomePage() {
           items={menuItems}
           onItemClick={(item) => handleMenuClick(item.id)}
         />
+
+        {activeFeatures.length > 0 && (
+          <div className="px-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <h2 className="text-lg font-bold">特集</h2>
+              </div>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide">
+              {activeFeatures.map((feature) => (
+                <Link key={feature.id} href={`/feature/${feature.id}`}>
+                  <Card className="hover-elevate min-w-[280px] max-w-[280px] cursor-pointer overflow-hidden" data-testid={`card-feature-${feature.id}`}>
+                    <div className="relative h-40">
+                      <img
+                        src={feature.imageUrl}
+                        alt={feature.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="absolute bottom-3 left-3 right-3">
+                        <p className="text-white font-bold text-lg">{feature.title}</p>
+                        <p className="text-white/80 text-sm">{feature.spotCount}店舗</p>
+                      </div>
+                    </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {upcomingEvents.length > 0 && (
+          <div className="px-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-primary" />
+                <h2 className="text-lg font-bold">イベント</h2>
+              </div>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide">
+              {upcomingEvents.map((event) => (
+                <Card key={event.id} className="hover-elevate min-w-[280px] max-w-[280px] overflow-hidden" data-testid={`card-event-${event.id}`}>
+                  <div className="relative h-32">
+                    <img
+                      src={event.imageUrl}
+                      alt={event.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <CardContent className="py-3">
+                    <p className="font-medium line-clamp-1">{event.title}</p>
+                    <p className="text-sm text-muted-foreground">{event.spotName}</p>
+                    {event.eventDate && (
+                      <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+                        <CalendarDays className="h-3 w-3" />
+                        <span>
+                          {new Date(event.eventDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}
+                          {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}`}
+                        </span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div id="discover">

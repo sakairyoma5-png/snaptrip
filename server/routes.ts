@@ -1367,6 +1367,60 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/owner/feature-applications/:id/pay", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const application = await storage.getFeatureApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      if (application.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "この応募への支払い権限がありません" });
+      }
+      if (application.status !== "approved") {
+        return res.status(400).json({ error: "この応募はまだ承認されていません" });
+      }
+      
+      const feature = await storage.getFeaturedCollection(application.featureId);
+      const featureFee = feature?.featureFee || 20000;
+      
+      const owner = await storage.getStoreOwner(req.ownerId!);
+      if (!owner) {
+        return res.status(404).json({ error: "オーナー情報が見つかりません" });
+      }
+      
+      const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+      
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: owner.email,
+        line_items: [
+          {
+            price_data: {
+              currency: "jpy",
+              product_data: {
+                name: `特集掲載料: ${feature?.title || "特集"}`,
+                description: `店舗掲載料 (${application.spotId})`,
+              },
+              unit_amount: featureFee,
+            },
+            quantity: 1,
+          },
+        ],
+        metadata: {
+          type: "feature_application",
+          applicationId: application.id,
+        },
+        success_url: `${req.headers.origin || ""}/owner/dashboard?payment=success`,
+        cancel_url: `${req.headers.origin || ""}/owner/dashboard?payment=cancelled`,
+      });
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating payment session:", error);
+      res.status(500).json({ error: "支払いセッションの作成に失敗しました" });
+    }
+  });
+
   // ===== Events API (Owner) =====
 
   app.get("/api/owner/events", ownerAuth, async (req: AuthRequest, res) => {
