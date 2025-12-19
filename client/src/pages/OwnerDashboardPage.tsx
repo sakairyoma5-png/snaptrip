@@ -228,24 +228,49 @@ export function OwnerDashboardPage() {
     partnerLogoUrl: "",
   });
 
-  // インスタ特集応募
-  interface InstagramFeatureApp {
+  // 特集キャンペーン応募
+  interface FeatureCampaign {
     id: string;
+    title: string;
+    theme: string | null;
+    description: string | null;
+    coverImageUrl: string | null;
+    maxSpots: number;
+    maxPhotos: number;
+    status: string;
+    waveNumber: number | null;
+    price: number;
+    applicationDeadline: string | null;
+    publishedAt: string | null;
+    createdAt: string;
+    selectedCount?: number;
+    remainingSlots?: number;
+  }
+
+  interface FeatureApplication {
+    id: string;
+    campaignId: string;
     ownerId: string;
     spotId: string;
+    photos: string[];
     message: string | null;
     status: string;
-    price: number;
+    slotNumber: number | null;
     isPaid: boolean;
     completedAt: string | null;
     createdAt: string;
     spotName?: string;
+    campaignTitle?: string;
   }
-  const [instagramApps, setInstagramApps] = useState<InstagramFeatureApp[]>([]);
-  const [isInstagramDialogOpen, setIsInstagramDialogOpen] = useState(false);
-  const [instagramForm, setInstagramForm] = useState({
+
+  const [featureCampaigns, setFeatureCampaigns] = useState<FeatureCampaign[]>([]);
+  const [featureApplications, setFeatureApplications] = useState<FeatureApplication[]>([]);
+  const [isFeatureDialogOpen, setIsFeatureDialogOpen] = useState(false);
+  const [selectedCampaign, setSelectedCampaign] = useState<FeatureCampaign | null>(null);
+  const [featureForm, setFeatureForm] = useState({
     spotId: "",
     message: "",
+    photos: [] as string[],
   });
 
   const getAuthHeaders = () => {
@@ -425,11 +450,12 @@ export function OwnerDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [spotsRes, menusRes, eventsRes, instagramRes] = await Promise.all([
+      const [spotsRes, menusRes, eventsRes, campaignsRes, applicationsRes] = await Promise.all([
         fetch("/api/owner/spots", { headers: getAuthHeaders() }),
         fetch("/api/owner/menus", { headers: getAuthHeaders() }),
         fetch("/api/owner/events", { headers: getAuthHeaders() }),
-        fetch("/api/owner/instagram-features", { headers: getAuthHeaders() }),
+        fetch("/api/owner/feature-campaigns", { headers: getAuthHeaders() }),
+        fetch("/api/owner/feature-applications", { headers: getAuthHeaders() }),
       ]);
 
       if (spotsRes.ok) {
@@ -447,23 +473,32 @@ export function OwnerDashboardPage() {
         setMyEvents(eventsData);
       }
 
-      if (instagramRes.ok) {
-        const instagramData = await instagramRes.json();
-        setInstagramApps(instagramData);
+      if (campaignsRes.ok) {
+        const campaignsData = await campaignsRes.json();
+        setFeatureCampaigns(campaignsData);
+      }
+
+      if (applicationsRes.ok) {
+        const applicationsData = await applicationsRes.json();
+        setFeatureApplications(applicationsData);
       }
     } catch (error) {
       console.error("Error fetching data:", error);
     }
   };
 
-  const handleApplyInstagram = async () => {
+  const handleApplyFeature = async () => {
+    if (!selectedCampaign) return;
+    
     try {
-      const res = await fetch("/api/owner/instagram-features/apply", {
+      const res = await fetch("/api/owner/feature-applications", {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
-          spotId: instagramForm.spotId,
-          message: instagramForm.message || null,
+          campaignId: selectedCampaign.id,
+          spotId: featureForm.spotId,
+          message: featureForm.message || null,
+          photos: featureForm.photos,
         }),
       });
 
@@ -474,10 +509,11 @@ export function OwnerDashboardPage() {
 
       toast({
         title: "成功",
-        description: "インスタ特集に応募しました",
+        description: `「${selectedCampaign.title}」に応募しました`,
       });
-      setIsInstagramDialogOpen(false);
-      setInstagramForm({ spotId: "", message: "" });
+      setIsFeatureDialogOpen(false);
+      setSelectedCampaign(null);
+      setFeatureForm({ spotId: "", message: "", photos: [] });
       fetchData();
     } catch (error: any) {
       toast({
@@ -899,9 +935,9 @@ export function OwnerDashboardPage() {
               <Image className="h-4 w-4" />
               イベント
             </TabsTrigger>
-            <TabsTrigger value="instagram" className="gap-1">
-              <Globe className="h-4 w-4" />
-              インスタ特集
+            <TabsTrigger value="features" className="gap-1">
+              <Sparkles className="h-4 w-4" />
+              特集応募
             </TabsTrigger>
             <TabsTrigger value="insights" className="gap-1">
               <BarChart3 className="h-4 w-4" />
@@ -1921,17 +1957,17 @@ export function OwnerDashboardPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="instagram">
+          <TabsContent value="features">
             {!hasActiveSubscription ? (
               <Card>
                 <CardContent className="py-16 text-center">
                   <Lock className="h-16 w-16 mx-auto mb-6 text-muted-foreground/50" />
-                  <h3 className="text-xl font-semibold mb-2">インスタ特集はプロプラン限定</h3>
+                  <h3 className="text-xl font-semibold mb-2">特集応募はプロプラン限定</h3>
                   <p className="text-muted-foreground mb-6 max-w-md mx-auto">
                     プロプランにアップグレードすると、Snaptrip公式インスタグラムへの掲載に応募できます。
                   </p>
                   <Link href="/owner/subscribe">
-                    <Button className="gap-2" data-testid="button-upgrade-instagram">
+                    <Button className="gap-2" data-testid="button-upgrade-features">
                       <Sparkles className="h-4 w-4" />
                       プロプランにアップグレード
                     </Button>
@@ -1940,116 +1976,218 @@ export function OwnerDashboardPage() {
               </Card>
             ) : (
               <>
-                <div className="flex justify-between items-center mb-4">
-                  <div>
-                    <h2 className="text-lg font-semibold">インスタ特集応募</h2>
-                    <p className="text-sm text-muted-foreground">Snaptrip公式インスタグラムに掲載されるチャンス！（掲載後 ¥30,000）</p>
-                  </div>
-                  <Dialog open={isInstagramDialogOpen} onOpenChange={setIsInstagramDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button className="gap-2" data-testid="button-apply-instagram">
-                        <Plus className="h-4 w-4" />
-                        応募する
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>インスタ特集に応募</DialogTitle>
-                        <DialogDescription>
-                          掲載する店舗を選択してください。承認後、掲載完了時に¥30,000のお支払いとなります。
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                          <Label>店舗を選択 *</Label>
-                          <Select
-                            value={instagramForm.spotId}
-                            onValueChange={(value) => setInstagramForm({ ...instagramForm, spotId: value })}
-                          >
-                            <SelectTrigger data-testid="select-instagram-spot">
-                              <SelectValue placeholder="店舗を選択" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {spots.filter(s => s.isPublished).map((spot) => (
-                                <SelectItem key={spot.id} value={spot.id}>
-                                  {spot.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {spots.filter(s => s.isPublished).length === 0 && (
-                            <p className="text-xs text-muted-foreground">公開済みの店舗がありません。先に店舗を公開してください。</p>
-                          )}
-                        </div>
-                        <div className="space-y-2">
-                          <Label>アピールポイント（任意）</Label>
-                          <Textarea
-                            value={instagramForm.message}
-                            onChange={(e) => setInstagramForm({ ...instagramForm, message: e.target.value })}
-                            placeholder="お店の特徴やアピールしたいポイントを記入してください"
-                            data-testid="input-instagram-message"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setIsInstagramDialogOpen(false)}>
-                          キャンセル
-                        </Button>
-                        <Button
-                          onClick={handleApplyInstagram}
-                          disabled={!instagramForm.spotId}
-                          data-testid="button-submit-instagram"
-                        >
-                          応募する
-                        </Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold mb-1">特集キャンペーン</h2>
+                  <p className="text-sm text-muted-foreground">募集中の特集に応募して、Snaptrip公式インスタグラムに掲載されるチャンス！（掲載後 ¥30,000）</p>
                 </div>
 
-                {instagramApps.length > 0 ? (
-                  <div className="space-y-4">
-                    {instagramApps.map((app) => (
-                      <Card key={app.id}>
-                        <CardContent className="py-4">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-medium">{app.spotName || "店舗"}</p>
-                                <Badge variant={
-                                  app.status === "approved" ? "default" :
-                                  app.status === "completed" ? "secondary" :
-                                  app.status === "rejected" ? "destructive" : "outline"
-                                }>
-                                  {app.status === "pending" ? "審査中" :
-                                   app.status === "approved" ? "承認済み" :
-                                   app.status === "completed" ? "掲載完了" :
-                                   app.status === "rejected" ? "却下" : app.status}
-                                </Badge>
-                                {app.status === "completed" && !app.isPaid && (
-                                  <Badge variant="destructive">支払い待ち</Badge>
-                                )}
-                              </div>
-                              {app.message && (
-                                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{app.message}</p>
-                              )}
-                              <p className="text-xs text-muted-foreground mt-2">
-                                応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
-                              </p>
-                            </div>
+                <Dialog open={isFeatureDialogOpen} onOpenChange={(open) => {
+                  setIsFeatureDialogOpen(open);
+                  if (!open) {
+                    setSelectedCampaign(null);
+                    setFeatureForm({ spotId: "", message: "", photos: [] });
+                  }
+                }}>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>「{selectedCampaign?.title}」に応募</DialogTitle>
+                      <DialogDescription>
+                        {selectedCampaign?.description || "掲載する店舗を選択して応募してください。選出後、掲載完了時に¥30,000のお支払いとなります。"}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>店舗を選択 *</Label>
+                        <Select
+                          value={featureForm.spotId}
+                          onValueChange={(value) => setFeatureForm({ ...featureForm, spotId: value })}
+                        >
+                          <SelectTrigger data-testid="select-feature-spot">
+                            <SelectValue placeholder="店舗を選択" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {spots.filter(s => s.isPublished).map((spot) => (
+                              <SelectItem key={spot.id} value={spot.id}>
+                                {spot.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {spots.filter(s => s.isPublished).length === 0 && (
+                          <p className="text-xs text-muted-foreground">公開済みの店舗がありません。先に店舗を公開してください。</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label>アピールポイント（任意）</Label>
+                        <Textarea
+                          value={featureForm.message}
+                          onChange={(e) => setFeatureForm({ ...featureForm, message: e.target.value })}
+                          placeholder="お店の特徴やアピールしたいポイントを記入してください"
+                          data-testid="input-feature-message"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>写真URL（最大{selectedCampaign?.maxPhotos || 3}枚）</Label>
+                        {featureForm.photos.map((photo, i) => (
+                          <div key={i} className="flex gap-2">
+                            <Input
+                              value={photo}
+                              onChange={(e) => {
+                                const newPhotos = [...featureForm.photos];
+                                newPhotos[i] = e.target.value;
+                                setFeatureForm({ ...featureForm, photos: newPhotos });
+                              }}
+                              placeholder="https://..."
+                            />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                const newPhotos = featureForm.photos.filter((_, idx) => idx !== i);
+                                setFeatureForm({ ...featureForm, photos: newPhotos });
+                              }}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
                           </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+                        ))}
+                        {featureForm.photos.length < (selectedCampaign?.maxPhotos || 3) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setFeatureForm({ ...featureForm, photos: [...featureForm.photos, ""] })}
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            写真を追加
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setIsFeatureDialogOpen(false)}>
+                        キャンセル
+                      </Button>
+                      <Button
+                        onClick={handleApplyFeature}
+                        disabled={!featureForm.spotId}
+                        data-testid="button-submit-feature"
+                      >
+                        応募する
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+
+                {featureCampaigns.length > 0 && (
+                  <div className="space-y-4 mb-8">
+                    <h3 className="font-medium text-muted-foreground">募集中のキャンペーン</h3>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {featureCampaigns.map((campaign) => (
+                        <Card key={campaign.id} className="overflow-hidden">
+                          {campaign.coverImageUrl && (
+                            <img
+                              src={campaign.coverImageUrl}
+                              alt={campaign.title}
+                              className="w-full h-32 object-cover"
+                            />
+                          )}
+                          <CardContent className="py-4">
+                            <div className="flex items-center gap-2 flex-wrap mb-2">
+                              <h4 className="font-medium">{campaign.title}</h4>
+                              {campaign.waveNumber && campaign.waveNumber > 1 && (
+                                <Badge variant="outline">第{campaign.waveNumber}弾</Badge>
+                              )}
+                            </div>
+                            {campaign.theme && (
+                              <p className="text-sm text-muted-foreground mb-2">テーマ: {campaign.theme}</p>
+                            )}
+                            <p className="text-sm mb-2">
+                              残り{campaign.remainingSlots || 0}枠 / 全{campaign.maxSpots}枠
+                            </p>
+                            <p className="text-sm text-muted-foreground mb-3">
+                              料金: ¥{campaign.price.toLocaleString()}（掲載完了後）
+                            </p>
+                            <Button
+                              className="w-full"
+                              onClick={() => {
+                                setSelectedCampaign(campaign);
+                                setIsFeatureDialogOpen(true);
+                              }}
+                              disabled={(campaign.remainingSlots || 0) <= 0}
+                              data-testid={`button-apply-campaign-${campaign.id}`}
+                            >
+                              {(campaign.remainingSlots || 0) <= 0 ? "定員に達しました" : "この特集に応募する"}
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
                   </div>
-                ) : (
-                  <Card>
-                    <CardContent className="py-12 text-center text-muted-foreground">
-                      <Globe className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <p>インスタ特集への応募がありません</p>
-                      <p className="text-sm mt-2">応募すると、Snaptrip公式インスタで紹介されるチャンスです</p>
+                )}
+
+                {featureCampaigns.length === 0 && (
+                  <Card className="mb-8">
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      <Sparkles className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>現在募集中の特集キャンペーンはありません</p>
+                      <p className="text-sm mt-2">新しいキャンペーンが開始されるとここに表示されます</p>
                     </CardContent>
                   </Card>
+                )}
+
+                {featureApplications.length > 0 && (
+                  <>
+                    <h3 className="font-medium text-muted-foreground mb-4">あなたの応募履歴</h3>
+                    <div className="space-y-4">
+                      {featureApplications.map((app) => (
+                        <Card key={app.id}>
+                          <CardContent className="py-4">
+                            <div className="flex items-start gap-4">
+                              {app.photos && app.photos.length > 0 && (
+                                <div className="flex gap-2">
+                                  {app.photos.slice(0, 2).map((photo, i) => (
+                                    <img
+                                      key={i}
+                                      src={photo}
+                                      alt={`応募写真${i + 1}`}
+                                      className="w-12 h-12 rounded object-cover"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="font-medium">{app.spotName || "店舗"}</p>
+                                  <Badge variant={
+                                    app.status === "selected" ? "default" :
+                                    app.status === "completed" ? "secondary" :
+                                    app.status === "rejected" ? "destructive" : "outline"
+                                  }>
+                                    {app.status === "pending" ? "審査中" :
+                                     app.status === "selected" ? `選出（${app.slotNumber}枠目）` :
+                                     app.status === "completed" ? "掲載完了" :
+                                     app.status === "rejected" ? "選外" : app.status}
+                                  </Badge>
+                                  {app.status === "completed" && !app.isPaid && (
+                                    <Badge variant="destructive">支払い待ち</Badge>
+                                  )}
+                                </div>
+                                {app.campaignTitle && (
+                                  <p className="text-sm text-muted-foreground">{app.campaignTitle}</p>
+                                )}
+                                {app.message && (
+                                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{app.message}</p>
+                                )}
+                                <p className="text-xs text-muted-foreground mt-2">
+                                  応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
+                                </p>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </>
                 )}
               </>
             )}
