@@ -334,7 +334,7 @@ export function HomePage() {
       />
 
       <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="max-w-lg max-h-[90vh] p-0 overflow-hidden [&>button]:bg-white [&>button]:rounded-md [&>button]:shadow-md [&>button]:p-1 [&>button]:w-8 [&>button]:h-8 [&>button]:top-3 [&>button]:right-3">
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 overflow-hidden [&>button]:bg-white [&>button]:rounded-md [&>button]:shadow-md [&>button]:w-8 [&>button]:h-8 [&>button]:top-3 [&>button]:right-3 [&>button]:flex [&>button]:items-center [&>button]:justify-center">
           {selectedEvent && (() => {
             const templateType = (selectedEvent as any).templateType || "seasonal";
             const templateInfo = {
