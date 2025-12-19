@@ -161,14 +161,35 @@ export const events = pgTable("events", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// インスタ特集応募
-export const instagramFeatureApplications = pgTable("instagram_feature_applications", {
+// インスタ特集キャンペーン（管理者が作成する募集）
+export const featureCampaigns = pgTable("feature_campaigns", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(), // 特集タイトル（例：春のボタニカルカフェ特集）
+  theme: text("theme"), // テーマ説明
+  description: text("description"), // 詳細説明
+  coverImageUrl: text("cover_image_url"), // カバー画像
+  maxSpots: integer("max_spots").default(3), // 最大選出店舗数（先着）
+  maxPhotos: integer("max_photos").default(3), // 応募写真の最大枚数
+  status: text("status").default("draft"), // draft, published, closed
+  waveNumber: integer("wave_number").default(1), // 第何弾か
+  parentCampaignId: varchar("parent_campaign_id"), // 第二弾以降の場合、元のキャンペーンID
+  applicationDeadline: timestamp("application_deadline"), // 募集締め切り
+  price: integer("price").default(30000), // ¥30,000（掲載完了後）
+  createdAt: timestamp("created_at").defaultNow(),
+  publishedAt: timestamp("published_at"),
+  closedAt: timestamp("closed_at"),
+});
+
+// 特集への応募
+export const featureApplications = pgTable("feature_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => featureCampaigns.id),
   ownerId: varchar("owner_id").notNull().references(() => storeOwners.id),
   spotId: varchar("spot_id").notNull().references(() => spots.id),
-  message: text("message"),
-  status: text("status").default("pending"), // pending, approved, rejected, completed
-  price: integer("price").default(30000), // ¥30,000
+  message: text("message"), // アピールメッセージ
+  photos: text("photos").array(), // 応募写真URL（最大3枚）
+  status: text("status").default("pending"), // pending, selected, rejected, completed
+  slotNumber: integer("slot_number"), // 選出された場合の順番（1-3）
   isPaid: boolean("is_paid").default(false),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -233,7 +254,12 @@ export const insertEventSchema = createInsertSchema(events).omit({
   createdAt: true,
 });
 
-export const insertInstagramFeatureApplicationSchema = createInsertSchema(instagramFeatureApplications).omit({
+export const insertFeatureCampaignSchema = createInsertSchema(featureCampaigns).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFeatureApplicationSchema = createInsertSchema(featureApplications).omit({
   id: true,
   createdAt: true,
 });
@@ -260,8 +286,10 @@ export type InsertMenuView = z.infer<typeof insertMenuViewSchema>;
 export type MenuView = typeof menuViews.$inferSelect;
 export type InsertEvent = z.infer<typeof insertEventSchema>;
 export type Event = typeof events.$inferSelect;
-export type InsertInstagramFeatureApplication = z.infer<typeof insertInstagramFeatureApplicationSchema>;
-export type InstagramFeatureApplication = typeof instagramFeatureApplications.$inferSelect;
+export type InsertFeatureCampaign = z.infer<typeof insertFeatureCampaignSchema>;
+export type FeatureCampaign = typeof featureCampaigns.$inferSelect;
+export type InsertFeatureApplication = z.infer<typeof insertFeatureApplicationSchema>;
+export type FeatureApplication = typeof featureApplications.$inferSelect;
 
 export const aestheticTypes = [
   "korean", "moody", "bright", "minimal", "botanical", 
