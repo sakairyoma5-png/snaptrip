@@ -939,7 +939,7 @@ export class DatabaseStorage implements IStorage {
   async getPublishedEvents(): Promise<(Event & { spotName?: string })[]> {
     const eventList = await db.select().from(events)
       .where(and(eq(events.isPublished, true), eq(events.isPaid, true)))
-      .orderBy(desc(events.eventDate));
+      .orderBy(desc(events.createdAt));
     
     const result = await Promise.all(eventList.map(async (event) => {
       const [spot] = await db.select().from(spots).where(eq(spots.id, event.spotId));

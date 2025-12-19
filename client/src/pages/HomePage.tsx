@@ -13,7 +13,10 @@ import { api, getSpotImage, getMenuImage } from "@/lib/api";
 import type { Spot, Menu, FeaturedCollection, Event } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, Sparkles, Users, Heart } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { CalendarDays, Sparkles, Users, Heart, MapPin, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
 
@@ -42,10 +45,13 @@ function mapSpotToRanking(spot: Spot) {
   };
 }
 
+type EventWithSpot = Event & { spotName: string };
+
 export function HomePage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [selectedSpot, setSelectedSpot] = useState<SpotType | null>(null);
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<EventWithSpot | null>(null);
 
   const { data: allSpots = [], isLoading: spotsLoading } = useQuery<Spot[]>({
     queryKey: ["/api/spots"],
@@ -232,7 +238,12 @@ export function HomePage() {
                 const Icon = templateInfo.icon;
                 
                 return (
-                  <Card key={event.id} className="hover-elevate min-w-[280px] max-w-[280px] overflow-hidden" data-testid={`card-event-${event.id}`}>
+                  <Card 
+                    key={event.id} 
+                    className="hover-elevate min-w-[280px] max-w-[280px] overflow-hidden cursor-pointer" 
+                    onClick={() => setSelectedEvent(event)}
+                    data-testid={`card-event-${event.id}`}
+                  >
                     <div className="relative h-32">
                       <img
                         src={event.imageUrl}
@@ -322,6 +333,156 @@ export function HomePage() {
         onClose={() => setSelectedMenu(null)}
         onSpotClick={handleSpotFromMenu}
       />
+
+      <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 overflow-hidden">
+          {selectedEvent && (() => {
+            const templateType = (selectedEvent as any).templateType || "seasonal";
+            const templateInfo = {
+              seasonal: { label: "限定メニュー", icon: Sparkles, color: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" },
+              workshop: { label: "ワークショップ", icon: Users, color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" },
+              collaboration: { label: "コラボ", icon: Heart, color: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" },
+            }[templateType] || { label: "イベント", icon: CalendarDays, color: "bg-gray-100 text-gray-700" };
+            const Icon = templateInfo.icon;
+            const menuItems = selectedEvent.menuItems ? JSON.parse(selectedEvent.menuItems as string) : [];
+            
+            return (
+              <ScrollArea className="max-h-[90vh]">
+                <div className="relative">
+                  <img 
+                    src={selectedEvent.imageUrl} 
+                    alt={selectedEvent.title}
+                    className="w-full h-48 object-cover"
+                  />
+                  <div className="absolute top-3 left-3">
+                    <Badge className={`gap-1 ${templateInfo.color} border-0`}>
+                      <Icon className="h-3 w-3" />
+                      {templateInfo.label}
+                    </Badge>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute top-3 right-3"
+                    onClick={() => setSelectedEvent(null)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                
+                <div className="p-4 space-y-4">
+                  <div>
+                    <h2 className="text-xl font-bold">{selectedEvent.title}</h2>
+                    {selectedEvent.subtitle && (
+                      <p className="text-muted-foreground">{selectedEvent.subtitle}</p>
+                    )}
+                  </div>
+                  
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4" />
+                    <span>{selectedEvent.spotName}</span>
+                  </div>
+                  
+                  {selectedEvent.eventDate && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                      <span>
+                        {new Date(selectedEvent.eventDate).toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" })}
+                        {selectedEvent.endDate && selectedEvent.eventDate !== selectedEvent.endDate && 
+                          ` 〜 ${new Date(selectedEvent.endDate).toLocaleDateString("ja-JP", { month: "long", day: "numeric" })}`}
+                      </span>
+                    </div>
+                  )}
+                  
+                  <p className="text-sm leading-relaxed">{selectedEvent.description}</p>
+                  
+                  {menuItems.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="font-medium text-sm">メニュー</h3>
+                      <div className="space-y-2">
+                        {menuItems.map((item: any, i: number) => (
+                          <div key={i} className="flex justify-between items-start p-2 rounded-md bg-muted/50">
+                            <div>
+                              <p className="font-medium text-sm">{item.name}</p>
+                              {item.description && (
+                                <p className="text-xs text-muted-foreground">{item.description}</p>
+                              )}
+                            </div>
+                            <span className="text-sm font-medium">¥{item.price?.toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {selectedEvent.entryFee && (
+                    <div className="p-3 rounded-md bg-muted/50">
+                      <p className="text-xs text-muted-foreground">参加費</p>
+                      <p className="font-medium">{selectedEvent.entryFee}</p>
+                    </div>
+                  )}
+                  
+                  {templateType === "workshop" && (
+                    <>
+                      {(selectedEvent.capacity || selectedEvent.bookingMethod) && (
+                        <div className="grid grid-cols-2 gap-3 text-sm">
+                          {selectedEvent.capacity && (
+                            <div className="p-3 rounded-md bg-muted/50">
+                              <p className="text-xs text-muted-foreground">定員</p>
+                              <p className="font-medium">{selectedEvent.capacity}名</p>
+                            </div>
+                          )}
+                          {selectedEvent.bookingMethod && (
+                            <div className="p-3 rounded-md bg-muted/50">
+                              <p className="text-xs text-muted-foreground">予約方法</p>
+                              <p className="font-medium text-sm">{selectedEvent.bookingMethod}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {selectedEvent.instructorName && (
+                        <div className="p-3 rounded-md border">
+                          <p className="text-xs text-muted-foreground mb-1">講師</p>
+                          <p className="font-medium">{selectedEvent.instructorName}</p>
+                          {selectedEvent.instructorBio && (
+                            <p className="text-sm text-muted-foreground mt-1">{selectedEvent.instructorBio}</p>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  
+                  {templateType === "collaboration" && selectedEvent.partnerName && (
+                    <div className="p-3 rounded-md border">
+                      <p className="text-xs text-muted-foreground mb-1">コラボパートナー</p>
+                      <p className="font-medium">{selectedEvent.partnerName}</p>
+                      {selectedEvent.partnerDescription && (
+                        <p className="text-sm text-muted-foreground mt-1">{selectedEvent.partnerDescription}</p>
+                      )}
+                    </div>
+                  )}
+                  
+                  {selectedEvent.galleryImages && selectedEvent.galleryImages.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="font-medium text-sm">ギャラリー</h3>
+                      <div className="grid grid-cols-3 gap-2">
+                        {selectedEvent.galleryImages.map((img, i) => (
+                          <img 
+                            key={i} 
+                            src={img} 
+                            alt={`Gallery ${i + 1}`}
+                            className="w-full aspect-square object-cover rounded-md"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
