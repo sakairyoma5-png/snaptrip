@@ -18,7 +18,6 @@ import { OwnerSubscribePage } from "@/pages/OwnerSubscribePage";
 import { OwnerDashboardPage } from "@/pages/OwnerDashboardPage";
 import { AdminLoginPage } from "@/pages/AdminLoginPage";
 import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
-import { FeatureDetailPage } from "@/pages/FeatureDetailPage";
 import NotFound from "@/pages/not-found";
 
 interface UserData {
@@ -55,7 +54,6 @@ function UserRouter() {
       <Route path="/chat" component={ChatPage} />
       <Route path="/profile" component={ProfilePage} />
       <Route path="/login" component={LoginPage} />
-      <Route path="/feature/:id" component={FeatureDetailPage} />
       <Route component={NotFound} />
     </Switch>
   );

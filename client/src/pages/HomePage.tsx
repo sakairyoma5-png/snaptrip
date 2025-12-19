@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { HeroSection } from "@/components/HeroSection";
 import { RankingSection } from "@/components/RankingSection";
 import { MenuRankingSection } from "@/components/MenuRankingSection";
@@ -10,7 +9,7 @@ import { MenuDetailModal } from "@/components/MenuDetailModal";
 import type { Spot as SpotType } from "@/components/SpotCard";
 import type { AestheticType } from "@/components/AestheticTag";
 import { api, getSpotImage, getMenuImage } from "@/lib/api";
-import type { Spot, Menu, FeaturedCollection, Event } from "@shared/schema";
+import type { Spot, Menu, Event } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -79,15 +78,6 @@ export function HomePage() {
   const { data: allMenus = [] } = useQuery<Menu[]>({
     queryKey: ["/api/menus"],
     queryFn: () => api.menus.getAll(),
-  });
-
-  const { data: activeFeatures = [] } = useQuery<(FeaturedCollection & { spotCount: number })[]>({
-    queryKey: ["/api/features"],
-    queryFn: async () => {
-      const res = await fetch("/api/features");
-      if (!res.ok) throw new Error("Failed to fetch features");
-      return res.json();
-    },
   });
 
   const { data: upcomingEvents = [] } = useQuery<(Event & { spotName: string })[]>({
@@ -187,37 +177,6 @@ export function HomePage() {
       />
 
       <div className="py-6 space-y-6">
-        {activeFeatures.length > 0 && (
-          <div className="px-4">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
-                <h2 className="text-lg font-bold">特集</h2>
-              </div>
-            </div>
-            <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide">
-              {activeFeatures.map((feature) => (
-                <Link key={feature.id} href={`/feature/${feature.id}`}>
-                  <Card className="hover-elevate min-w-[280px] max-w-[280px] cursor-pointer overflow-hidden" data-testid={`card-feature-${feature.id}`}>
-                    <div className="relative h-40">
-                      <img
-                        src={feature.imageUrl}
-                        alt={feature.title}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                      <div className="absolute bottom-3 left-3 right-3">
-                        <p className="text-white font-bold text-lg">{feature.title}</p>
-                        <p className="text-white/80 text-sm">{feature.spotCount}店舗</p>
-                      </div>
-                    </div>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
         {upcomingEvents.length > 0 && (
           <div className="px-4">
             <div className="flex items-center justify-between mb-4">
