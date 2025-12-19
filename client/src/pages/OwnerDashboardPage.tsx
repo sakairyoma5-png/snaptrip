@@ -217,6 +217,7 @@ export function OwnerDashboardPage() {
     subtitle: "",
     description: "",
     imageUrl: "",
+    galleryImages: [] as string[],
     eventDate: "",
     endDate: "",
     entryFee: "",
@@ -494,6 +495,7 @@ export function OwnerDashboardPage() {
         subtitle: eventForm.subtitle || null,
         description: eventForm.description,
         imageUrl: eventForm.imageUrl,
+        galleryImages: eventForm.galleryImages.filter(url => url.trim() !== ""),
         eventDate: eventForm.eventDate || null,
         endDate: eventForm.endDate || null,
         entryFee: eventForm.entryFee || null,
@@ -534,6 +536,7 @@ export function OwnerDashboardPage() {
         subtitle: "",
         description: "",
         imageUrl: "",
+        galleryImages: [],
         eventDate: "",
         endDate: "",
         entryFee: "",
@@ -1690,6 +1693,69 @@ export function OwnerDashboardPage() {
                       </div>
 
                       <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <Label>追加画像（最大5枚）</Label>
+                          {eventForm.galleryImages.length < 5 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setEventForm({ ...eventForm, galleryImages: [...eventForm.galleryImages, ""] })}
+                              data-testid="button-add-gallery-image"
+                            >
+                              <Plus className="h-4 w-4 mr-1" />
+                              追加
+                            </Button>
+                          )}
+                        </div>
+                        {eventForm.galleryImages.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">追加画像はありません</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {eventForm.galleryImages.map((url, index) => (
+                              <div key={index} className="flex gap-2">
+                                <Input
+                                  value={url}
+                                  onChange={(e) => {
+                                    const newImages = [...eventForm.galleryImages];
+                                    newImages[index] = e.target.value;
+                                    setEventForm({ ...eventForm, galleryImages: newImages });
+                                  }}
+                                  placeholder={`画像URL ${index + 1}`}
+                                  data-testid={`input-gallery-image-${index}`}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    const newImages = eventForm.galleryImages.filter((_, i) => i !== index);
+                                    setEventForm({ ...eventForm, galleryImages: newImages });
+                                  }}
+                                  data-testid={`button-remove-gallery-image-${index}`}
+                                >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {eventForm.galleryImages.filter(url => url.trim() !== "").length > 0 && (
+                          <div className="flex gap-2 mt-2 overflow-x-auto pb-2">
+                            {eventForm.galleryImages.filter(url => url.trim() !== "").map((url, i) => (
+                              <img 
+                                key={i} 
+                                src={url} 
+                                alt={`Gallery ${i + 1}`}
+                                className="w-16 h-16 object-cover rounded-md flex-shrink-0"
+                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
                         <Label>イベント名 *</Label>
                         <Input
                           value={eventForm.title}
@@ -1910,6 +1976,7 @@ export function OwnerDashboardPage() {
                                 subtitle: event.subtitle || "",
                                 description: event.description,
                                 imageUrl: event.imageUrl,
+                                galleryImages: event.galleryImages || [],
                                 eventDate: event.eventDate ? event.eventDate.split("T")[0] : "",
                                 endDate: event.endDate ? event.endDate.split("T")[0] : "",
                                 entryFee: event.entryFee || "",
