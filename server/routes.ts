@@ -1264,111 +1264,279 @@ export async function registerRoutes(
     }
   });
 
-  // ===== Instagram Feature Applications (Owner) =====
+  // ===== Feature Campaigns (Owner) =====
 
-  app.get("/api/owner/instagram-features", ownerAuth, async (req: AuthRequest, res) => {
+  // 公開中の特集キャンペーン一覧を取得
+  app.get("/api/owner/feature-campaigns", ownerAuth, async (req: AuthRequest, res) => {
     try {
-      const applications = await storage.getInstagramFeatureApplicationsByOwner(req.ownerId!);
-      res.json(applications);
+      const campaigns = await storage.getFeatureCampaigns("published");
+      // 各キャンペーンの選出数を取得
+      const campaignsWithCounts = await Promise.all(campaigns.map(async (campaign) => {
+        const selectedCount = await storage.countSelectedApplications(campaign.id);
+        return { ...campaign, selectedCount, remainingSlots: (campaign.maxSpots || 3) - selectedCount };
+      }));
+      res.json(campaignsWithCounts);
     } catch (error) {
-      console.error("Error fetching instagram feature applications:", error);
-      res.status(500).json({ error: "インスタ特集応募一覧の取得に失敗しました" });
+      console.error("Error fetching feature campaigns:", error);
+      res.status(500).json({ error: "特集キャンペーン一覧の取得に失敗しました" });
     }
   });
 
-  app.post("/api/owner/instagram-features/apply", ownerAuth, async (req: AuthRequest, res) => {
+  // オーナーの応募一覧を取得
+  app.get("/api/owner/feature-applications", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getFeatureApplicationsByOwner(req.ownerId!);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching feature applications:", error);
+      res.status(500).json({ error: "特集応募一覧の取得に失敗しました" });
+    }
+  });
+
+  // 特集に応募する
+  app.post("/api/owner/feature-applications", ownerAuth, async (req: AuthRequest, res) => {
     try {
       const owner = await storage.getStoreOwner(req.ownerId!);
       if (!owner || owner.subscriptionStatus !== "active") {
         return res.status(403).json({ error: "Proプラン加入者のみ応募できます" });
       }
       
-      const { spotId, message } = req.body;
-      if (!spotId) {
-        return res.status(400).json({ error: "スポットを選択してください" });
+      const { campaignId, spotId, message, photos } = req.body;
+      if (!campaignId || !spotId) {
+        return res.status(400).json({ error: "特集と店舗を選択してください" });
       }
       
+      // キャンペーンが存在し公開中か確認
+      const campaign = await storage.getFeatureCampaign(campaignId);
+      if (!campaign || campaign.status !== "published") {
+        return res.status(400).json({ error: "この特集は現在募集していません" });
+      }
+      
+      // 空きがあるか確認
+      const selectedCount = await storage.countSelectedApplications(campaignId);
+      if (selectedCount >= (campaign.maxSpots || 3)) {
+        return res.status(400).json({ error: "この特集は定員に達しました" });
+      }
+      
+      // 店舗の所有者確認
       const spot = await storage.getSpot(spotId);
       if (!spot || spot.ownerId !== req.ownerId) {
         return res.status(403).json({ error: "このスポットへのアクセス権限がありません" });
       }
       
-      const application = await storage.createInstagramFeatureApplication({
+      // 写真の数を確認
+      const photoList = photos || [];
+      if (photoList.length > (campaign.maxPhotos || 3)) {
+        return res.status(400).json({ error: `写真は${campaign.maxPhotos || 3}枚までです` });
+      }
+      
+      const application = await storage.createFeatureApplication({
+        campaignId,
         ownerId: req.ownerId!,
         spotId,
         message: message || null,
+        photos: photoList,
         status: "pending",
-        price: 30000,
         isPaid: false,
       });
       
       res.json(application);
     } catch (error) {
-      console.error("Error applying for instagram feature:", error);
-      res.status(500).json({ error: "インスタ特集への応募に失敗しました" });
+      console.error("Error applying for feature:", error);
+      res.status(500).json({ error: "特集への応募に失敗しました" });
     }
   });
 
-  // ===== Instagram Feature Applications (Admin) =====
+  // ===== Feature Campaigns (Admin) =====
 
-  app.get("/api/admin/instagram-features", adminAuth, async (req: AuthRequest, res) => {
+  // 全キャンペーン一覧を取得
+  app.get("/api/admin/feature-campaigns", adminAuth, async (req: AuthRequest, res) => {
     try {
-      const applications = await storage.getAllInstagramFeatureApplications();
+      const status = req.query.status as string | undefined;
+      const campaigns = await storage.getFeatureCampaigns(status);
+      const campaignsWithCounts = await Promise.all(campaigns.map(async (campaign) => {
+        const applications = await storage.getFeatureApplicationsByCampaign(campaign.id);
+        const selectedCount = applications.filter(a => a.status === "selected" || a.status === "completed").length;
+        return { ...campaign, applicationCount: applications.length, selectedCount };
+      }));
+      res.json(campaignsWithCounts);
+    } catch (error) {
+      console.error("Error fetching feature campaigns:", error);
+      res.status(500).json({ error: "特集キャンペーン一覧の取得に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンを作成
+  app.post("/api/admin/feature-campaigns", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const { title, theme, description, coverImageUrl, maxSpots, maxPhotos, applicationDeadline } = req.body;
+      if (!title) {
+        return res.status(400).json({ error: "タイトルは必須です" });
+      }
+      
+      const campaign = await storage.createFeatureCampaign({
+        title,
+        theme: theme || null,
+        description: description || null,
+        coverImageUrl: coverImageUrl || null,
+        maxSpots: maxSpots || 3,
+        maxPhotos: maxPhotos || 3,
+        status: "draft",
+        waveNumber: 1,
+        price: 30000,
+        applicationDeadline: applicationDeadline ? new Date(applicationDeadline) : null,
+      });
+      
+      res.json(campaign);
+    } catch (error) {
+      console.error("Error creating feature campaign:", error);
+      res.status(500).json({ error: "特集キャンペーンの作成に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンを更新
+  app.put("/api/admin/feature-campaigns/:id", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const { applicationDeadline, ...rest } = req.body;
+      const updateData: any = { ...rest };
+      if (applicationDeadline !== undefined) {
+        updateData.applicationDeadline = applicationDeadline ? new Date(applicationDeadline) : null;
+      }
+      
+      const campaign = await storage.updateFeatureCampaign(req.params.id, updateData);
+      if (!campaign) {
+        return res.status(404).json({ error: "キャンペーンが見つかりません" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      console.error("Error updating feature campaign:", error);
+      res.status(500).json({ error: "特集キャンペーンの更新に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンを公開
+  app.post("/api/admin/feature-campaigns/:id/publish", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const campaign = await storage.updateFeatureCampaign(req.params.id, {
+        status: "published",
+        publishedAt: new Date(),
+      });
+      if (!campaign) {
+        return res.status(404).json({ error: "キャンペーンが見つかりません" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      console.error("Error publishing feature campaign:", error);
+      res.status(500).json({ error: "特集キャンペーンの公開に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンを終了
+  app.post("/api/admin/feature-campaigns/:id/close", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const campaign = await storage.updateFeatureCampaign(req.params.id, {
+        status: "closed",
+        closedAt: new Date(),
+      });
+      if (!campaign) {
+        return res.status(404).json({ error: "キャンペーンが見つかりません" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      console.error("Error closing feature campaign:", error);
+      res.status(500).json({ error: "特集キャンペーンの終了に失敗しました" });
+    }
+  });
+
+  // 第二弾を作成
+  app.post("/api/admin/feature-campaigns/:id/create-wave", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const original = await storage.getFeatureCampaign(req.params.id);
+      if (!original) {
+        return res.status(404).json({ error: "キャンペーンが見つかりません" });
+      }
+      
+      const newCampaign = await storage.createFeatureCampaign({
+        title: `${original.title}（第${(original.waveNumber || 1) + 1}弾）`,
+        theme: original.theme,
+        description: original.description,
+        coverImageUrl: original.coverImageUrl,
+        maxSpots: original.maxSpots || 3,
+        maxPhotos: original.maxPhotos || 3,
+        status: "draft",
+        waveNumber: (original.waveNumber || 1) + 1,
+        parentCampaignId: original.id,
+        price: original.price || 30000,
+      });
+      
+      res.json(newCampaign);
+    } catch (error) {
+      console.error("Error creating wave:", error);
+      res.status(500).json({ error: "第二弾の作成に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンを削除
+  app.delete("/api/admin/feature-campaigns/:id", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteFeatureCampaign(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting feature campaign:", error);
+      res.status(500).json({ error: "特集キャンペーンの削除に失敗しました" });
+    }
+  });
+
+  // 特集キャンペーンの応募一覧を取得
+  app.get("/api/admin/feature-campaigns/:id/applications", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getFeatureApplicationsByCampaign(req.params.id);
       res.json(applications);
     } catch (error) {
-      console.error("Error fetching instagram feature applications:", error);
-      res.status(500).json({ error: "インスタ特集応募一覧の取得に失敗しました" });
+      console.error("Error fetching feature applications:", error);
+      res.status(500).json({ error: "応募一覧の取得に失敗しました" });
     }
   });
 
-  app.get("/api/admin/instagram-features/:id/spot", adminAuth, async (req: AuthRequest, res) => {
+  // 応募を選出（先着順で選ぶ）
+  app.post("/api/admin/feature-applications/:id/select", adminAuth, async (req: AuthRequest, res) => {
     try {
-      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      const application = await storage.getFeatureApplication(req.params.id);
       if (!application) {
         return res.status(404).json({ error: "応募が見つかりません" });
       }
       
-      const spot = await storage.getSpot(application.spotId);
-      const owner = await storage.getStoreOwner(application.ownerId);
-      const menus = await storage.getMenusByOwner(application.ownerId);
-      const spotMenus = menus.filter(m => m.spotId === application.spotId);
-      
-      res.json({
-        spot,
-        owner: owner ? { id: owner.id, displayName: owner.displayName, email: owner.email, phone: owner.phone } : null,
-        menus: spotMenus,
-      });
-    } catch (error) {
-      console.error("Error fetching spot details:", error);
-      res.status(500).json({ error: "店舗情報の取得に失敗しました" });
-    }
-  });
-
-  app.post("/api/admin/instagram-features/:id/approve", adminAuth, async (req: AuthRequest, res) => {
-    try {
-      const application = await storage.getInstagramFeatureApplication(req.params.id);
-      if (!application) {
-        return res.status(404).json({ error: "応募が見つかりません" });
+      const campaign = await storage.getFeatureCampaign(application.campaignId);
+      if (!campaign) {
+        return res.status(404).json({ error: "キャンペーンが見つかりません" });
       }
       
-      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
-        status: "approved",
+      // 空きがあるか確認
+      const selectedCount = await storage.countSelectedApplications(application.campaignId);
+      if (selectedCount >= (campaign.maxSpots || 3)) {
+        return res.status(400).json({ error: "定員に達しました" });
+      }
+      
+      const updated = await storage.updateFeatureApplication(req.params.id, {
+        status: "selected",
+        slotNumber: selectedCount + 1,
       });
       res.json(updated);
     } catch (error) {
-      console.error("Error approving application:", error);
-      res.status(500).json({ error: "応募の承認に失敗しました" });
+      console.error("Error selecting application:", error);
+      res.status(500).json({ error: "応募の選出に失敗しました" });
     }
   });
 
-  app.post("/api/admin/instagram-features/:id/reject", adminAuth, async (req: AuthRequest, res) => {
+  // 応募を却下
+  app.post("/api/admin/feature-applications/:id/reject", adminAuth, async (req: AuthRequest, res) => {
     try {
-      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      const application = await storage.getFeatureApplication(req.params.id);
       if (!application) {
         return res.status(404).json({ error: "応募が見つかりません" });
       }
       
-      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
+      const updated = await storage.updateFeatureApplication(req.params.id, {
         status: "rejected",
       });
       res.json(updated);
@@ -1378,18 +1546,19 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/admin/instagram-features/:id/complete", adminAuth, async (req: AuthRequest, res) => {
+  // 応募を掲載完了
+  app.post("/api/admin/feature-applications/:id/complete", adminAuth, async (req: AuthRequest, res) => {
     try {
-      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      const application = await storage.getFeatureApplication(req.params.id);
       if (!application) {
         return res.status(404).json({ error: "応募が見つかりません" });
       }
       
-      if (application.status !== "approved") {
-        return res.status(400).json({ error: "承認済みの応募のみ完了にできます" });
+      if (application.status !== "selected") {
+        return res.status(400).json({ error: "選出済みの応募のみ完了にできます" });
       }
       
-      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
+      const updated = await storage.updateFeatureApplication(req.params.id, {
         status: "completed",
         completedAt: new Date(),
       });
