@@ -39,7 +39,8 @@ I prefer simple language and clear, concise explanations. I want iterative devel
 *   **Store Owner Features (Freemium):**
     *   **Free:** Store/menu management (drafts), unlimited draft creation.
     *   **Pro:** Public publishing of stores/menus, inclusion in rankings, insights dashboard (views, favorites, visits), Stripe customer portal access, featured collection application, event posting.
-*   **Additional Monetization:** Featured Collection listings, Event postings (one-time fees).
+*   **Additional Monetization:** Feature Campaign applications (¥30,000 after completion), Event postings (one-time fees).
+*   **Feature Campaign System:** Admin creates themed campaigns (募集) with title/theme/description. Owners apply with up to 3 photos. Admin selects up to maxSpots (default 3) applications. Payment after completion. Wave system for follow-up campaigns from closed ones.
 *   **Administrator Features:** Owner approval/rejection, content visibility control (hide/unhide), platform statistics.
 
 ### System Design Choices
