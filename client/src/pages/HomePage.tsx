@@ -12,7 +12,8 @@ import type { AestheticType } from "@/components/AestheticTag";
 import { api, getSpotImage, getMenuImage } from "@/lib/api";
 import type { Spot, Menu, FeaturedCollection, Event } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
-import { CalendarDays, Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { CalendarDays, Sparkles, Users, Heart } from "lucide-react";
 
 import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
 
@@ -221,30 +222,46 @@ export function HomePage() {
               </div>
             </div>
             <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide">
-              {upcomingEvents.map((event) => (
-                <Card key={event.id} className="hover-elevate min-w-[280px] max-w-[280px] overflow-hidden" data-testid={`card-event-${event.id}`}>
-                  <div className="relative h-32">
-                    <img
-                      src={event.imageUrl}
-                      alt={event.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <CardContent className="py-3">
-                    <p className="font-medium line-clamp-1">{event.title}</p>
-                    <p className="text-sm text-muted-foreground">{event.spotName}</p>
-                    {event.eventDate && (
-                      <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-                        <CalendarDays className="h-3 w-3" />
-                        <span>
-                          {new Date(event.eventDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}
-                          {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}`}
-                        </span>
+              {upcomingEvents.map((event) => {
+                const templateType = (event as any).templateType || "seasonal";
+                const templateInfo = {
+                  seasonal: { label: "限定メニュー", icon: Sparkles, color: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" },
+                  workshop: { label: "ワークショップ", icon: Users, color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" },
+                  collaboration: { label: "コラボ", icon: Heart, color: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" },
+                }[templateType] || { label: "イベント", icon: CalendarDays, color: "bg-gray-100 text-gray-700" };
+                const Icon = templateInfo.icon;
+                
+                return (
+                  <Card key={event.id} className="hover-elevate min-w-[280px] max-w-[280px] overflow-hidden" data-testid={`card-event-${event.id}`}>
+                    <div className="relative h-32">
+                      <img
+                        src={event.imageUrl}
+                        alt={event.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute top-2 left-2">
+                        <Badge className={`gap-1 ${templateInfo.color} border-0`}>
+                          <Icon className="h-3 w-3" />
+                          {templateInfo.label}
+                        </Badge>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
+                    </div>
+                    <CardContent className="py-3">
+                      <p className="font-medium line-clamp-1">{event.title}</p>
+                      <p className="text-sm text-muted-foreground">{event.spotName}</p>
+                      {event.eventDate && (
+                        <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+                          <CalendarDays className="h-3 w-3" />
+                          <span>
+                            {new Date(event.eventDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}
+                            {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString("ja-JP", { month: "short", day: "numeric" })}`}
+                          </span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </div>
         )}
