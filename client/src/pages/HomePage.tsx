@@ -15,8 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CalendarDays, Sparkles, Users, Heart, MapPin, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CalendarDays, Sparkles, Users, Heart, MapPin } from "lucide-react";
 
 import koreanCafe from "@assets/generated_images/korean_minimalist_café_interior.png";
 
@@ -360,14 +359,6 @@ export function HomePage() {
                       {templateInfo.label}
                     </Badge>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="absolute top-3 right-3"
-                    onClick={() => setSelectedEvent(null)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
                 </div>
                 
                 <div className="p-4 space-y-4">
