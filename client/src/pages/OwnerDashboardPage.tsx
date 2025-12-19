@@ -927,6 +927,116 @@ export function OwnerDashboardPage() {
           <p className="text-muted-foreground">店舗とメニューを管理できます</p>
         </div>
 
+        {/* インサイトサマリーカード */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              パフォーマンス概要
+            </h2>
+            {hasActiveSubscription && (
+              <span className="text-sm text-muted-foreground">過去{insightsDays}日間</span>
+            )}
+          </div>
+          
+          {hasActiveSubscription ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Eye className="h-4 w-4" />
+                    <span className="text-sm">閲覧数</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-total-views">
+                    {insightsLoading ? "..." : (insights?.totalViews || 0).toLocaleString()}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Heart className="h-4 w-4" />
+                    <span className="text-sm">お気に入り</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-total-favorites">
+                    {insightsLoading ? "..." : (insights?.totalFavorites || 0).toLocaleString()}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <MapPinCheck className="h-4 w-4" />
+                    <span className="text-sm">訪問済み</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-total-visited">
+                    {insightsLoading ? "..." : (insights?.totalVisited || 0).toLocaleString()}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                    <Store className="h-4 w-4" />
+                    <span className="text-sm">登録店舗</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-total-spots">
+                    {spots.length}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <Card className="relative overflow-hidden">
+              <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10 flex items-center justify-center">
+                <div className="text-center p-4">
+                  <Lock className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                  <p className="font-medium mb-1">インサイトはプロプラン限定</p>
+                  <p className="text-sm text-muted-foreground mb-3">アクセス分析で店舗の成長を確認しましょう</p>
+                  <Link href="/owner/subscribe">
+                    <Button size="sm" className="gap-2" data-testid="button-upgrade-insights-summary">
+                      <Sparkles className="h-4 w-4" />
+                      アップグレード
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+              <CardContent className="pt-4 pb-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 opacity-50">
+                  <div>
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <Eye className="h-4 w-4" />
+                      <span className="text-sm">閲覧数</span>
+                    </div>
+                    <p className="text-2xl font-bold">---</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <Heart className="h-4 w-4" />
+                      <span className="text-sm">お気に入り</span>
+                    </div>
+                    <p className="text-2xl font-bold">---</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <MapPinCheck className="h-4 w-4" />
+                      <span className="text-sm">訪問済み</span>
+                    </div>
+                    <p className="text-2xl font-bold">---</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                      <Store className="h-4 w-4" />
+                      <span className="text-sm">登録店舗</span>
+                    </div>
+                    <p className="text-2xl font-bold">{spots.length}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
         <Tabs defaultValue="spots">
           <TabsList className="mb-4 flex-wrap gap-1">
             <TabsTrigger value="spots">店舗</TabsTrigger>
