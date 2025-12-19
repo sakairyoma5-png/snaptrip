@@ -7,6 +7,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 const JWT_SECRET = (() => {
   const secret = process.env.SESSION_SECRET;
@@ -98,6 +99,9 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Register object storage routes for file uploads
+  registerObjectStorageRoutes(app);
   
   // ===== Store Owner Auth API =====
   

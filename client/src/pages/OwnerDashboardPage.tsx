@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users, Globe, GlobeLock, Lock, Sparkles, ChevronLeft } from "lucide-react";
+import { useUpload } from "@/hooks/use-upload";
+import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users, Globe, GlobeLock, Lock, Sparkles, ChevronLeft, Upload, Loader2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import type { Spot, Menu } from "@shared/schema";
@@ -168,6 +169,17 @@ const templatePreviews: Record<EventTemplateType, {
 export function OwnerDashboardPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { uploadFile, isUploading: isUploadingFile } = useUpload({
+    onError: (error) => {
+      toast({
+        title: "アップロードエラー",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+  const mainImageInputRef = useRef<HTMLInputElement>(null);
+  const galleryImageInputRef = useRef<HTMLInputElement>(null);
   const [ownerData, setOwnerData] = useState<any>(null);
   const [spots, setSpots] = useState<Spot[]>([]);
   const [menus, setMenus] = useState<Menu[]>([]);
@@ -1683,76 +1695,130 @@ export function OwnerDashboardPage() {
                       </div>
 
                       <div>
-                        <Label>メイン画像URL *</Label>
-                        <Input
-                          value={eventForm.imageUrl}
-                          onChange={(e) => setEventForm({ ...eventForm, imageUrl: e.target.value })}
-                          placeholder="https://..."
-                          data-testid="input-event-image"
+                        <Label>メイン画像 *</Label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          ref={mainImageInputRef}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const result = await uploadFile(file);
+                              if (result) {
+                                setEventForm({ ...eventForm, imageUrl: result.objectPath });
+                              }
+                            }
+                          }}
+                          data-testid="input-event-image-file"
                         />
+                        {eventForm.imageUrl ? (
+                          <div className="relative w-full h-40 rounded-lg overflow-hidden border mt-2">
+                            <img 
+                              src={eventForm.imageUrl.startsWith('/objects/') ? eventForm.imageUrl : eventForm.imageUrl}
+                              alt="メイン画像"
+                              className="w-full h-full object-cover"
+                            />
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="icon"
+                              className="absolute top-2 right-2"
+                              onClick={() => setEventForm({ ...eventForm, imageUrl: "" })}
+                              data-testid="button-remove-main-image"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full h-32 mt-2 flex flex-col gap-2"
+                            onClick={() => mainImageInputRef.current?.click()}
+                            disabled={isUploadingFile}
+                            data-testid="button-upload-main-image"
+                          >
+                            {isUploadingFile ? (
+                              <>
+                                <Loader2 className="h-6 w-6 animate-spin" />
+                                <span>アップロード中...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="h-6 w-6" />
+                                <span>画像を選択</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <Label>追加画像（最大5枚）</Label>
+                          <span className="text-sm text-muted-foreground">{eventForm.galleryImages.length}/5</span>
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          ref={galleryImageInputRef}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file && eventForm.galleryImages.length < 5) {
+                              const result = await uploadFile(file);
+                              if (result) {
+                                setEventForm({ ...eventForm, galleryImages: [...eventForm.galleryImages, result.objectPath] });
+                              }
+                            }
+                          }}
+                          data-testid="input-gallery-image-file"
+                        />
+                        
+                        <div className="grid grid-cols-3 gap-2">
+                          {eventForm.galleryImages.map((url, index) => (
+                            <div key={index} className="relative aspect-square rounded-md overflow-hidden border">
+                              <img 
+                                src={url}
+                                alt={`Gallery ${index + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="icon"
+                                className="absolute top-1 right-1 h-6 w-6"
+                                onClick={() => {
+                                  const newImages = eventForm.galleryImages.filter((_, i) => i !== index);
+                                  setEventForm({ ...eventForm, galleryImages: newImages });
+                                }}
+                                data-testid={`button-remove-gallery-image-${index}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ))}
                           {eventForm.galleryImages.length < 5 && (
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEventForm({ ...eventForm, galleryImages: [...eventForm.galleryImages, ""] })}
+                              variant="outline"
+                              className="aspect-square flex flex-col gap-1"
+                              onClick={() => galleryImageInputRef.current?.click()}
+                              disabled={isUploadingFile}
                               data-testid="button-add-gallery-image"
                             >
-                              <Plus className="h-4 w-4 mr-1" />
-                              追加
+                              {isUploadingFile ? (
+                                <Loader2 className="h-5 w-5 animate-spin" />
+                              ) : (
+                                <>
+                                  <Plus className="h-5 w-5" />
+                                  <span className="text-xs">追加</span>
+                                </>
+                              )}
                             </Button>
                           )}
                         </div>
-                        {eventForm.galleryImages.length === 0 ? (
-                          <p className="text-sm text-muted-foreground">追加画像はありません</p>
-                        ) : (
-                          <div className="space-y-2">
-                            {eventForm.galleryImages.map((url, index) => (
-                              <div key={index} className="flex gap-2">
-                                <Input
-                                  value={url}
-                                  onChange={(e) => {
-                                    const newImages = [...eventForm.galleryImages];
-                                    newImages[index] = e.target.value;
-                                    setEventForm({ ...eventForm, galleryImages: newImages });
-                                  }}
-                                  placeholder={`画像URL ${index + 1}`}
-                                  data-testid={`input-gallery-image-${index}`}
-                                />
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => {
-                                    const newImages = eventForm.galleryImages.filter((_, i) => i !== index);
-                                    setEventForm({ ...eventForm, galleryImages: newImages });
-                                  }}
-                                  data-testid={`button-remove-gallery-image-${index}`}
-                                >
-                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {eventForm.galleryImages.filter(url => url.trim() !== "").length > 0 && (
-                          <div className="flex gap-2 mt-2 overflow-x-auto pb-2">
-                            {eventForm.galleryImages.filter(url => url.trim() !== "").map((url, i) => (
-                              <img 
-                                key={i} 
-                                src={url} 
-                                alt={`Gallery ${i + 1}`}
-                                className="w-16 h-16 object-cover rounded-md flex-shrink-0"
-                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                              />
-                            ))}
-                          </div>
-                        )}
                       </div>
 
                       <div>
