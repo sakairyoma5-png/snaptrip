@@ -10,8 +10,9 @@ import {
   type SpotView, type InsertSpotView,
   type MenuView, type InsertMenuView,
   type Event, type InsertEvent,
+  type InstagramFeatureApplication, type InsertInstagramFeatureApplication,
   users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners, admins, spotViews, menuViews,
-  events
+  events, instagramFeatureApplications
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, ilike, or, inArray, sql } from "drizzle-orm";
@@ -127,6 +128,13 @@ export interface IStorage {
   createEvent(data: InsertEvent): Promise<Event>;
   updateEvent(id: string, data: Partial<InsertEvent>): Promise<Event | undefined>;
   deleteEvent(id: string): Promise<void>;
+
+  // インスタ特集応募
+  getInstagramFeatureApplicationsByOwner(ownerId: string): Promise<(InstagramFeatureApplication & { spotName?: string })[]>;
+  getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string })[]>;
+  getInstagramFeatureApplication(id: string): Promise<InstagramFeatureApplication | undefined>;
+  createInstagramFeatureApplication(data: InsertInstagramFeatureApplication): Promise<InstagramFeatureApplication>;
+  updateInstagramFeatureApplication(id: string, data: Partial<InsertInstagramFeatureApplication>): Promise<InstagramFeatureApplication | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -835,6 +843,50 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEvent(id: string): Promise<void> {
     await db.delete(events).where(eq(events.id, id));
+  }
+
+  // インスタ特集応募
+  async getInstagramFeatureApplicationsByOwner(ownerId: string): Promise<(InstagramFeatureApplication & { spotName?: string })[]> {
+    const applications = await db.select().from(instagramFeatureApplications)
+      .where(eq(instagramFeatureApplications.ownerId, ownerId))
+      .orderBy(desc(instagramFeatureApplications.createdAt));
+    
+    const result = await Promise.all(applications.map(async (app) => {
+      const [spot] = await db.select().from(spots).where(eq(spots.id, app.spotId));
+      return { ...app, spotName: spot?.name };
+    }));
+    return result;
+  }
+
+  async getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string })[]> {
+    const applications = await db.select().from(instagramFeatureApplications)
+      .orderBy(desc(instagramFeatureApplications.createdAt));
+    
+    const result = await Promise.all(applications.map(async (app) => {
+      const [spot] = await db.select().from(spots).where(eq(spots.id, app.spotId));
+      const [owner] = await db.select().from(storeOwners).where(eq(storeOwners.id, app.ownerId));
+      return { ...app, spotName: spot?.name, ownerName: owner?.displayName };
+    }));
+    return result;
+  }
+
+  async getInstagramFeatureApplication(id: string): Promise<InstagramFeatureApplication | undefined> {
+    const [app] = await db.select().from(instagramFeatureApplications)
+      .where(eq(instagramFeatureApplications.id, id));
+    return app;
+  }
+
+  async createInstagramFeatureApplication(data: InsertInstagramFeatureApplication): Promise<InstagramFeatureApplication> {
+    const [app] = await db.insert(instagramFeatureApplications).values(data).returning();
+    return app;
+  }
+
+  async updateInstagramFeatureApplication(id: string, data: Partial<InsertInstagramFeatureApplication>): Promise<InstagramFeatureApplication | undefined> {
+    const [app] = await db.update(instagramFeatureApplications)
+      .set(data)
+      .where(eq(instagramFeatureApplications.id, id))
+      .returning();
+    return app;
   }
 }
 
