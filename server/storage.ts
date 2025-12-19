@@ -131,7 +131,7 @@ export interface IStorage {
 
   // インスタ特集応募
   getInstagramFeatureApplicationsByOwner(ownerId: string): Promise<(InstagramFeatureApplication & { spotName?: string })[]>;
-  getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string })[]>;
+  getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string; ownerEmail?: string })[]>;
   getInstagramFeatureApplication(id: string): Promise<InstagramFeatureApplication | undefined>;
   createInstagramFeatureApplication(data: InsertInstagramFeatureApplication): Promise<InstagramFeatureApplication>;
   updateInstagramFeatureApplication(id: string, data: Partial<InsertInstagramFeatureApplication>): Promise<InstagramFeatureApplication | undefined>;
@@ -858,14 +858,14 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string })[]> {
+  async getAllInstagramFeatureApplications(): Promise<(InstagramFeatureApplication & { spotName?: string; ownerName?: string; ownerEmail?: string })[]> {
     const applications = await db.select().from(instagramFeatureApplications)
       .orderBy(desc(instagramFeatureApplications.createdAt));
     
     const result = await Promise.all(applications.map(async (app) => {
       const [spot] = await db.select().from(spots).where(eq(spots.id, app.spotId));
       const [owner] = await db.select().from(storeOwners).where(eq(storeOwners.id, app.ownerId));
-      return { ...app, spotName: spot?.name, ownerName: owner?.displayName };
+      return { ...app, spotName: spot?.name, ownerName: owner?.displayName, ownerEmail: owner?.email };
     }));
     return result;
   }
