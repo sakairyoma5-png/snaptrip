@@ -156,16 +156,39 @@ export const featureSpots = pgTable("feature_spots", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// イベントテンプレートタイプ
+export const eventTemplateTypes = ["seasonal", "workshop", "collaboration"] as const;
+export type EventTemplateType = typeof eventTemplateTypes[number];
+
 // イベント投稿（店舗が有料で投稿）
 export const events = pgTable("events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   spotId: varchar("spot_id").notNull().references(() => spots.id),
   ownerId: varchar("owner_id").notNull().references(() => storeOwners.id),
+  templateType: text("template_type").default("seasonal"), // seasonal, workshop, collaboration
   title: text("title").notNull(),
+  subtitle: text("subtitle"), // サブタイトル
   description: text("description").notNull(),
   imageUrl: text("image_url").notNull(),
+  galleryImages: text("gallery_images").array(), // 追加写真（最大3枚）
   eventDate: timestamp("event_date"),
   endDate: timestamp("end_date"),
+  // 共通フィールド
+  entryFee: text("entry_fee"), // 参加費・料金情報
+  ctaText: text("cta_text"), // ボタンテキスト（例：予約する、詳細を見る）
+  ctaUrl: text("cta_url"), // ボタンリンク
+  // 限定メニュー（seasonal, collaboration用）
+  menuItems: text("menu_items"), // JSON形式: [{name, price, description}]
+  // ワークショップ用フィールド
+  capacity: integer("capacity"), // 定員
+  bookingMethod: text("booking_method"), // 予約方法
+  instructorName: text("instructor_name"), // 講師名
+  instructorBio: text("instructor_bio"), // 講師紹介
+  // コラボ用フィールド
+  partnerName: text("partner_name"), // コラボ相手名
+  partnerDescription: text("partner_description"), // コラボ相手紹介
+  partnerLogoUrl: text("partner_logo_url"), // コラボ相手ロゴ
+  // 管理フィールド
   price: integer("price").default(30000), // ¥30,000
   isPaid: boolean("is_paid").default(false),
   isPublished: boolean("is_published").default(false),
