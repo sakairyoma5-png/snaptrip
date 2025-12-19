@@ -100,6 +100,8 @@ interface EventData {
   bookingMethod: string | null;
   instructorName: string | null;
   instructorBio: string | null;
+  recommendedWay: string | null;
+  specialFeatures: string | null;
   partnerName: string | null;
   partnerDescription: string | null;
   partnerLogoUrl: string | null;
@@ -121,6 +123,8 @@ const templatePreviews: Record<EventTemplateType, {
   bookingMethod?: string;
   instructorName?: string;
   instructorBio?: string;
+  recommendedWay?: string;
+  specialFeatures?: string;
   partnerName?: string;
   partnerDescription?: string;
 }> = {
@@ -136,6 +140,8 @@ const templatePreviews: Record<EventTemplateType, {
       { name: "さくらフラペチーノ", price: 750, description: "桜風味のフローズンドリンク" },
       { name: "桜餅ケーキ", price: 580, description: "桜餅をイメージした和洋折衷スイーツ" },
     ],
+    recommendedWay: "まずはそのまま一口。桜の香りを楽しんでから、よく混ぜてお飲みください。温かいうちがおすすめです。",
+    specialFeatures: "国産の八重桜の塩漬けを使用。着色料不使用で、桜本来の淡いピンク色を表現しています。",
   },
   workshop: {
     title: "はじめてのラテアート講座",
@@ -240,6 +246,8 @@ export function OwnerDashboardPage() {
     bookingMethod: "",
     instructorName: "",
     instructorBio: "",
+    recommendedWay: "",
+    specialFeatures: "",
     partnerName: "",
     partnerDescription: "",
     partnerLogoUrl: "",
@@ -518,6 +526,8 @@ export function OwnerDashboardPage() {
         bookingMethod: eventForm.bookingMethod || null,
         instructorName: eventForm.instructorName || null,
         instructorBio: eventForm.instructorBio || null,
+        recommendedWay: eventForm.recommendedWay || null,
+        specialFeatures: eventForm.specialFeatures || null,
         partnerName: eventForm.partnerName || null,
         partnerDescription: eventForm.partnerDescription || null,
         partnerLogoUrl: eventForm.partnerLogoUrl || null,
@@ -559,6 +569,8 @@ export function OwnerDashboardPage() {
         bookingMethod: "",
         instructorName: "",
         instructorBio: "",
+        recommendedWay: "",
+        specialFeatures: "",
         partnerName: "",
         partnerDescription: "",
         partnerLogoUrl: "",
@@ -606,6 +618,7 @@ export function OwnerDashboardPage() {
       subtitle: "",
       description: "",
       imageUrl: "",
+      galleryImages: [],
       eventDate: "",
       endDate: "",
       entryFee: "",
@@ -616,6 +629,8 @@ export function OwnerDashboardPage() {
       bookingMethod: "",
       instructorName: "",
       instructorBio: "",
+      recommendedWay: "",
+      specialFeatures: "",
       partnerName: "",
       partnerDescription: "",
       partnerLogoUrl: "",
@@ -1886,6 +1901,29 @@ export function OwnerDashboardPage() {
                         />
                       </div>
 
+                      {eventForm.templateType === "seasonal" && (
+                        <>
+                          <div>
+                            <Label>おすすめの飲み方</Label>
+                            <Textarea
+                              value={eventForm.recommendedWay}
+                              onChange={(e) => setEventForm({ ...eventForm, recommendedWay: e.target.value })}
+                              placeholder="まずはそのまま一口。香りを楽しんでから、よく混ぜてお飲みください。"
+                              data-testid="input-event-recommended-way"
+                            />
+                          </div>
+                          <div>
+                            <Label>こだわりポイント</Label>
+                            <Textarea
+                              value={eventForm.specialFeatures}
+                              onChange={(e) => setEventForm({ ...eventForm, specialFeatures: e.target.value })}
+                              placeholder="厳選された国産素材を使用。着色料不使用で自然な色合いを表現。"
+                              data-testid="input-event-special-features"
+                            />
+                          </div>
+                        </>
+                      )}
+
                       {eventForm.templateType === "workshop" && (
                         <>
                           <div className="grid grid-cols-2 gap-4">
@@ -2053,6 +2091,8 @@ export function OwnerDashboardPage() {
                                 bookingMethod: event.bookingMethod || "",
                                 instructorName: event.instructorName || "",
                                 instructorBio: event.instructorBio || "",
+                                recommendedWay: event.recommendedWay || "",
+                                specialFeatures: event.specialFeatures || "",
                                 partnerName: event.partnerName || "",
                                 partnerDescription: event.partnerDescription || "",
                                 partnerLogoUrl: event.partnerLogoUrl || "",
@@ -2482,6 +2522,19 @@ export function OwnerDashboardPage() {
                           <span className="text-sm font-medium">¥{item.price.toLocaleString()}</span>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {previewTemplate === "seasonal" && (
+                  <div className="space-y-3">
+                    <div className="p-3 rounded-md border">
+                      <p className="text-xs text-muted-foreground mb-1">おすすめの飲み方</p>
+                      <p className="text-sm">{templatePreviews.seasonal.recommendedWay}</p>
+                    </div>
+                    <div className="p-3 rounded-md border">
+                      <p className="text-xs text-muted-foreground mb-1">こだわりポイント</p>
+                      <p className="text-sm">{templatePreviews.seasonal.specialFeatures}</p>
                     </div>
                   </div>
                 )}
