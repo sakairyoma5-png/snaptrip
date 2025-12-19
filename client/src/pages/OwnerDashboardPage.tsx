@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users, Globe, GlobeLock, Lock, Sparkles } from "lucide-react";
+import { Store, LogOut, Plus, Pencil, Trash2, CreditCard, MapPin, Image, BarChart3, Eye, Heart, MapPinCheck, Search, TrendingUp, Users, Globe, GlobeLock, Lock, Sparkles, ChevronLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import type { Spot, Menu } from "@shared/schema";
@@ -72,14 +72,36 @@ interface FeatureApplication {
   spotName?: string;
 }
 
+type EventTemplateType = "seasonal" | "workshop" | "collaboration";
+
+interface MenuItem {
+  name: string;
+  price: number;
+  description: string;
+}
+
 interface EventData {
   id: string;
   spotId: string;
+  templateType: EventTemplateType;
   title: string;
+  subtitle: string | null;
   description: string;
   imageUrl: string;
+  galleryImages: string[] | null;
   eventDate: string | null;
   endDate: string | null;
+  entryFee: string | null;
+  ctaText: string | null;
+  ctaUrl: string | null;
+  menuItems: string | null;
+  capacity: number | null;
+  bookingMethod: string | null;
+  instructorName: string | null;
+  instructorBio: string | null;
+  partnerName: string | null;
+  partnerDescription: string | null;
+  partnerLogoUrl: string | null;
   isPaid: boolean;
   isPublished: boolean;
   spotName?: string;
@@ -128,13 +150,27 @@ export function OwnerDashboardPage() {
   const [selectedSpotId, setSelectedSpotId] = useState("");
   const [applicationMessage, setApplicationMessage] = useState("");
   const [editingEvent, setEditingEvent] = useState<EventData | null>(null);
+  const [eventTemplateStep, setEventTemplateStep] = useState<"select" | "form">("select");
   const [eventForm, setEventForm] = useState({
     spotId: "",
+    templateType: "seasonal" as EventTemplateType,
     title: "",
+    subtitle: "",
     description: "",
     imageUrl: "",
     eventDate: "",
     endDate: "",
+    entryFee: "",
+    ctaText: "",
+    ctaUrl: "",
+    menuItems: [] as MenuItem[],
+    capacity: "",
+    bookingMethod: "",
+    instructorName: "",
+    instructorBio: "",
+    partnerName: "",
+    partnerDescription: "",
+    partnerLogoUrl: "",
   });
 
   const getAuthHeaders = () => {
@@ -392,14 +428,32 @@ export function OwnerDashboardPage() {
         ? `/api/owner/events/${editingEvent.id}`
         : "/api/owner/events";
       
+      const payload = {
+        spotId: eventForm.spotId,
+        templateType: eventForm.templateType,
+        title: eventForm.title,
+        subtitle: eventForm.subtitle || null,
+        description: eventForm.description,
+        imageUrl: eventForm.imageUrl,
+        eventDate: eventForm.eventDate || null,
+        endDate: eventForm.endDate || null,
+        entryFee: eventForm.entryFee || null,
+        ctaText: eventForm.ctaText || null,
+        ctaUrl: eventForm.ctaUrl || null,
+        menuItems: eventForm.menuItems.length > 0 ? JSON.stringify(eventForm.menuItems) : null,
+        capacity: eventForm.capacity ? parseInt(eventForm.capacity) : null,
+        bookingMethod: eventForm.bookingMethod || null,
+        instructorName: eventForm.instructorName || null,
+        instructorBio: eventForm.instructorBio || null,
+        partnerName: eventForm.partnerName || null,
+        partnerDescription: eventForm.partnerDescription || null,
+        partnerLogoUrl: eventForm.partnerLogoUrl || null,
+      };
+      
       const res = await fetch(url, {
         method: editingEvent ? "PUT" : "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({
-          ...eventForm,
-          eventDate: eventForm.eventDate || null,
-          endDate: eventForm.endDate || null,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -413,13 +467,27 @@ export function OwnerDashboardPage() {
       });
       setIsEventDialogOpen(false);
       setEditingEvent(null);
+      setEventTemplateStep("select");
       setEventForm({
         spotId: "",
+        templateType: "seasonal",
         title: "",
+        subtitle: "",
         description: "",
         imageUrl: "",
         eventDate: "",
         endDate: "",
+        entryFee: "",
+        ctaText: "",
+        ctaUrl: "",
+        menuItems: [],
+        capacity: "",
+        bookingMethod: "",
+        instructorName: "",
+        instructorBio: "",
+        partnerName: "",
+        partnerDescription: "",
+        partnerLogoUrl: "",
       });
       fetchData();
     } catch (error: any) {
@@ -459,13 +527,27 @@ export function OwnerDashboardPage() {
   const resetEventForm = () => {
     setEventForm({
       spotId: "",
+      templateType: "seasonal",
       title: "",
+      subtitle: "",
       description: "",
       imageUrl: "",
       eventDate: "",
       endDate: "",
+      entryFee: "",
+      ctaText: "",
+      ctaUrl: "",
+      menuItems: [],
+      capacity: "",
+      bookingMethod: "",
+      instructorName: "",
+      instructorBio: "",
+      partnerName: "",
+      partnerDescription: "",
+      partnerLogoUrl: "",
     });
     setEditingEvent(null);
+    setEventTemplateStep("select");
   };
 
   const handleLogout = () => {
@@ -1382,83 +1464,299 @@ export function OwnerDashboardPage() {
                 </DialogTrigger>
                 <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>{editingEvent ? "イベントを編集" : "新しいイベントを作成"}</DialogTitle>
+                    <DialogTitle>
+                      {editingEvent ? "イベントを編集" : 
+                       eventTemplateStep === "select" ? "テンプレートを選択" : "イベント情報を入力"}
+                    </DialogTitle>
                     <DialogDescription>
-                      イベント情報を入力してください（投稿料: ¥30,000）
+                      {eventTemplateStep === "select" 
+                        ? "イベントの種類を選んでください" 
+                        : "イベント情報を入力してください（投稿料: ¥30,000）"}
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4">
-                    <div>
-                      <Label>開催店舗 *</Label>
-                      <Select value={eventForm.spotId} onValueChange={(v) => setEventForm({ ...eventForm, spotId: v })}>
-                        <SelectTrigger data-testid="select-event-spot">
-                          <SelectValue placeholder="店舗を選択" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {spots.map((s) => (
-                            <SelectItem key={s.id} value={s.id}>
-                              {s.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+
+                  {eventTemplateStep === "select" && !editingEvent ? (
+                    <div className="space-y-3">
+                      <Card 
+                        className="hover-elevate cursor-pointer border-2 transition-colors"
+                        onClick={() => {
+                          setEventForm({ ...eventForm, templateType: "seasonal" });
+                          setEventTemplateStep("form");
+                        }}
+                        data-testid="template-seasonal"
+                      >
+                        <CardContent className="py-4">
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 rounded-md bg-orange-100 dark:bg-orange-900/30">
+                              <Sparkles className="h-5 w-5 text-orange-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium">限定メニュー発売</p>
+                              <p className="text-sm text-muted-foreground">季節限定・新メニューの告知に最適</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      
+                      <Card 
+                        className="hover-elevate cursor-pointer border-2 transition-colors"
+                        onClick={() => {
+                          setEventForm({ ...eventForm, templateType: "workshop" });
+                          setEventTemplateStep("form");
+                        }}
+                        data-testid="template-workshop"
+                      >
+                        <CardContent className="py-4">
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 rounded-md bg-blue-100 dark:bg-blue-900/30">
+                              <Users className="h-5 w-5 text-blue-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium">ワークショップ・体験</p>
+                              <p className="text-sm text-muted-foreground">ラテアート教室、ハンドドリップ講座などに</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      
+                      <Card 
+                        className="hover-elevate cursor-pointer border-2 transition-colors"
+                        onClick={() => {
+                          setEventForm({ ...eventForm, templateType: "collaboration" });
+                          setEventTemplateStep("form");
+                        }}
+                        data-testid="template-collaboration"
+                      >
+                        <CardContent className="py-4">
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 rounded-md bg-purple-100 dark:bg-purple-900/30">
+                              <Heart className="h-5 w-5 text-purple-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium">コラボ・ポップアップ</p>
+                              <p className="text-sm text-muted-foreground">他ブランドとのコラボイベントに</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
                     </div>
-                    <div>
-                      <Label>イベント名 *</Label>
-                      <Input
-                        value={eventForm.title}
-                        onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
-                        placeholder="夏の限定メニューフェア"
-                        data-testid="input-event-title"
-                      />
-                    </div>
-                    <div>
-                      <Label>説明 *</Label>
-                      <Textarea
-                        value={eventForm.description}
-                        onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
-                        placeholder="イベントの詳細"
-                        data-testid="input-event-description"
-                      />
-                    </div>
-                    <div>
-                      <Label>画像URL *</Label>
-                      <Input
-                        value={eventForm.imageUrl}
-                        onChange={(e) => setEventForm({ ...eventForm, imageUrl: e.target.value })}
-                        placeholder="https://..."
-                        data-testid="input-event-image"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
+                  ) : (
+                    <div className="space-y-4">
+                      {!editingEvent && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => setEventTemplateStep("select")}
+                          className="gap-1"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                          テンプレートを変更
+                        </Button>
+                      )}
+                      
+                      <Badge variant="outline" className="mb-2">
+                        {eventForm.templateType === "seasonal" ? "限定メニュー発売" :
+                         eventForm.templateType === "workshop" ? "ワークショップ・体験" : "コラボ・ポップアップ"}
+                      </Badge>
+
                       <div>
-                        <Label>開始日</Label>
+                        <Label>開催店舗 *</Label>
+                        <Select value={eventForm.spotId} onValueChange={(v) => setEventForm({ ...eventForm, spotId: v })}>
+                          <SelectTrigger data-testid="select-event-spot">
+                            <SelectValue placeholder="店舗を選択" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {spots.map((s) => (
+                              <SelectItem key={s.id} value={s.id}>
+                                {s.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label>メイン画像URL *</Label>
                         <Input
-                          type="date"
-                          value={eventForm.eventDate}
-                          onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
-                          data-testid="input-event-start-date"
+                          value={eventForm.imageUrl}
+                          onChange={(e) => setEventForm({ ...eventForm, imageUrl: e.target.value })}
+                          placeholder="https://..."
+                          data-testid="input-event-image"
                         />
                       </div>
+
                       <div>
-                        <Label>終了日</Label>
+                        <Label>イベント名 *</Label>
                         <Input
-                          type="date"
-                          value={eventForm.endDate}
-                          onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value })}
-                          data-testid="input-event-end-date"
+                          value={eventForm.title}
+                          onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                          placeholder={
+                            eventForm.templateType === "seasonal" ? "冬の限定ストロベリーフェア" :
+                            eventForm.templateType === "workshop" ? "初心者向けラテアート教室" :
+                            "〇〇 × △△ コラボカフェ"
+                          }
+                          data-testid="input-event-title"
                         />
                       </div>
+
+                      <div>
+                        <Label>サブタイトル</Label>
+                        <Input
+                          value={eventForm.subtitle}
+                          onChange={(e) => setEventForm({ ...eventForm, subtitle: e.target.value })}
+                          placeholder="期間限定で登場！"
+                          data-testid="input-event-subtitle"
+                        />
+                      </div>
+
+                      <div>
+                        <Label>説明 *</Label>
+                        <Textarea
+                          value={eventForm.description}
+                          onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+                          placeholder="イベントの詳細を入力してください"
+                          data-testid="input-event-description"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label>開始日</Label>
+                          <Input
+                            type="date"
+                            value={eventForm.eventDate}
+                            onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
+                            data-testid="input-event-start-date"
+                          />
+                        </div>
+                        <div>
+                          <Label>終了日</Label>
+                          <Input
+                            type="date"
+                            value={eventForm.endDate}
+                            onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value })}
+                            data-testid="input-event-end-date"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label>料金・参加費</Label>
+                        <Input
+                          value={eventForm.entryFee}
+                          onChange={(e) => setEventForm({ ...eventForm, entryFee: e.target.value })}
+                          placeholder={eventForm.templateType === "workshop" ? "¥3,500（ドリンク付き）" : "入場無料"}
+                          data-testid="input-event-entry-fee"
+                        />
+                      </div>
+
+                      {eventForm.templateType === "workshop" && (
+                        <>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <Label>定員</Label>
+                              <Input
+                                type="number"
+                                value={eventForm.capacity}
+                                onChange={(e) => setEventForm({ ...eventForm, capacity: e.target.value })}
+                                placeholder="8"
+                                data-testid="input-event-capacity"
+                              />
+                            </div>
+                            <div>
+                              <Label>予約方法</Label>
+                              <Input
+                                value={eventForm.bookingMethod}
+                                onChange={(e) => setEventForm({ ...eventForm, bookingMethod: e.target.value })}
+                                placeholder="InstagramのDMにて"
+                                data-testid="input-event-booking"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <Label>講師名</Label>
+                            <Input
+                              value={eventForm.instructorName}
+                              onChange={(e) => setEventForm({ ...eventForm, instructorName: e.target.value })}
+                              placeholder="田中 花子"
+                              data-testid="input-event-instructor-name"
+                            />
+                          </div>
+                          <div>
+                            <Label>講師紹介</Label>
+                            <Textarea
+                              value={eventForm.instructorBio}
+                              onChange={(e) => setEventForm({ ...eventForm, instructorBio: e.target.value })}
+                              placeholder="バリスタ歴10年。JBC優勝経験あり。"
+                              data-testid="input-event-instructor-bio"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {eventForm.templateType === "collaboration" && (
+                        <>
+                          <div>
+                            <Label>コラボ相手名</Label>
+                            <Input
+                              value={eventForm.partnerName}
+                              onChange={(e) => setEventForm({ ...eventForm, partnerName: e.target.value })}
+                              placeholder="〇〇ブランド"
+                              data-testid="input-event-partner-name"
+                            />
+                          </div>
+                          <div>
+                            <Label>コラボ相手紹介</Label>
+                            <Textarea
+                              value={eventForm.partnerDescription}
+                              onChange={(e) => setEventForm({ ...eventForm, partnerDescription: e.target.value })}
+                              placeholder="人気アパレルブランド。..."
+                              data-testid="input-event-partner-description"
+                            />
+                          </div>
+                          <div>
+                            <Label>コラボ相手ロゴURL</Label>
+                            <Input
+                              value={eventForm.partnerLogoUrl}
+                              onChange={(e) => setEventForm({ ...eventForm, partnerLogoUrl: e.target.value })}
+                              placeholder="https://..."
+                              data-testid="input-event-partner-logo"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label>ボタンテキスト</Label>
+                          <Input
+                            value={eventForm.ctaText}
+                            onChange={(e) => setEventForm({ ...eventForm, ctaText: e.target.value })}
+                            placeholder="予約する"
+                            data-testid="input-event-cta-text"
+                          />
+                        </div>
+                        <div>
+                          <Label>ボタンリンク</Label>
+                          <Input
+                            value={eventForm.ctaUrl}
+                            onChange={(e) => setEventForm({ ...eventForm, ctaUrl: e.target.value })}
+                            placeholder="https://..."
+                            data-testid="input-event-cta-url"
+                          />
+                        </div>
+                      </div>
+
+                      <Button
+                        className="w-full"
+                        onClick={handleSaveEvent}
+                        disabled={!eventForm.spotId || !eventForm.title || !eventForm.description || !eventForm.imageUrl}
+                        data-testid="button-save-event"
+                      >
+                        {editingEvent ? "更新" : "作成（¥30,000）"}
+                      </Button>
                     </div>
-                    <Button
-                      className="w-full"
-                      onClick={handleSaveEvent}
-                      disabled={!eventForm.spotId || !eventForm.title || !eventForm.description || !eventForm.imageUrl}
-                      data-testid="button-save-event"
-                    >
-                      {editingEvent ? "更新" : "作成（¥30,000）"}
-                    </Button>
-                  </div>
+                  )}
                 </DialogContent>
               </Dialog>
             </div>
@@ -1500,13 +1798,27 @@ export function OwnerDashboardPage() {
                             size="icon"
                             onClick={() => {
                               setEditingEvent(event);
+                              setEventTemplateStep("form");
                               setEventForm({
                                 spotId: event.spotId,
+                                templateType: (event.templateType as EventTemplateType) || "seasonal",
                                 title: event.title,
+                                subtitle: event.subtitle || "",
                                 description: event.description,
                                 imageUrl: event.imageUrl,
                                 eventDate: event.eventDate ? event.eventDate.split("T")[0] : "",
                                 endDate: event.endDate ? event.endDate.split("T")[0] : "",
+                                entryFee: event.entryFee || "",
+                                ctaText: event.ctaText || "",
+                                ctaUrl: event.ctaUrl || "",
+                                menuItems: event.menuItems ? JSON.parse(event.menuItems) : [],
+                                capacity: event.capacity?.toString() || "",
+                                bookingMethod: event.bookingMethod || "",
+                                instructorName: event.instructorName || "",
+                                instructorBio: event.instructorBio || "",
+                                partnerName: event.partnerName || "",
+                                partnerDescription: event.partnerDescription || "",
+                                partnerLogoUrl: event.partnerLogoUrl || "",
                               });
                               setIsEventDialogOpen(true);
                             }}
