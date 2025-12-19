@@ -107,6 +107,64 @@ interface EventData {
   spotName?: string;
 }
 
+const templatePreviews: Record<EventTemplateType, {
+  title: string;
+  subtitle: string;
+  description: string;
+  imageUrl: string;
+  eventDate: string;
+  endDate: string;
+  entryFee?: string;
+  menuItems?: MenuItem[];
+  capacity?: number;
+  bookingMethod?: string;
+  instructorName?: string;
+  instructorBio?: string;
+  partnerName?: string;
+  partnerDescription?: string;
+}> = {
+  seasonal: {
+    title: "春限定 さくらラテ登場",
+    subtitle: "桜の季節だけの特別メニュー",
+    description: "国産桜の花びらを使用した、春だけの特別なラテ。桜餅風味のシロップと、ふわふわのミルクフォームが絶妙にマッチ。見た目も華やかで、SNS映え間違いなし！",
+    imageUrl: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600",
+    eventDate: "2025-03-01",
+    endDate: "2025-04-15",
+    menuItems: [
+      { name: "さくらラテ", price: 680, description: "桜の花びら入りの春限定ラテ" },
+      { name: "さくらフラペチーノ", price: 750, description: "桜風味のフローズンドリンク" },
+      { name: "桜餅ケーキ", price: 580, description: "桜餅をイメージした和洋折衷スイーツ" },
+    ],
+  },
+  workshop: {
+    title: "はじめてのラテアート講座",
+    subtitle: "プロが教える基本テクニック",
+    description: "カフェのバリスタが教える、初心者向けラテアート講座。ハートやリーフなど、基本的なデザインをマスターしましょう。材料・道具はすべてこちらでご用意します。",
+    imageUrl: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600",
+    eventDate: "2025-02-15",
+    endDate: "2025-02-15",
+    entryFee: "¥3,500（材料費込み）",
+    capacity: 8,
+    bookingMethod: "店頭またはInstagram DMにて予約",
+    instructorName: "田中 優子",
+    instructorBio: "ラテアートチャンピオンシップ入賞経験を持つバリスタ。10年以上のカフェ経験を活かし、初心者にもわかりやすく指導します。",
+  },
+  collaboration: {
+    title: "× TOKYO ROASTERY コラボフェア",
+    subtitle: "2つのカフェが出会う特別な2週間",
+    description: "人気ロースタリー「TOKYO ROASTERY」とのコラボレーション企画。彼らの厳選豆を使った限定メニューと、両店のグッズがセットになった特別パッケージも販売。",
+    imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=600",
+    eventDate: "2025-03-10",
+    endDate: "2025-03-24",
+    menuItems: [
+      { name: "コラボブレンド", price: 600, description: "両店のバリスタが共同開発したスペシャルブレンド" },
+      { name: "限定スイーツセット", price: 1200, description: "コラボドリンク＋オリジナルスイーツ" },
+    ],
+    partnerName: "TOKYO ROASTERY",
+    partnerDescription: "2018年創業の東京発スペシャルティコーヒーロースター。産地直送の厳選豆を自社焙煎し、全国のカフェに卸している。",
+  },
+};
+
 export function OwnerDashboardPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -151,6 +209,7 @@ export function OwnerDashboardPage() {
   const [applicationMessage, setApplicationMessage] = useState("");
   const [editingEvent, setEditingEvent] = useState<EventData | null>(null);
   const [eventTemplateStep, setEventTemplateStep] = useState<"select" | "form">("select");
+  const [previewTemplate, setPreviewTemplate] = useState<EventTemplateType | null>(null);
   const [eventForm, setEventForm] = useState({
     spotId: "",
     templateType: "seasonal" as EventTemplateType,
@@ -1478,65 +1537,110 @@ export function OwnerDashboardPage() {
                   {eventTemplateStep === "select" && !editingEvent ? (
                     <div className="space-y-3">
                       <Card 
-                        className="hover-elevate cursor-pointer border-2 transition-colors"
-                        onClick={() => {
-                          setEventForm({ ...eventForm, templateType: "seasonal" });
-                          setEventTemplateStep("form");
-                        }}
+                        className="hover-elevate border-2 transition-colors"
                         data-testid="template-seasonal"
                       >
                         <CardContent className="py-4">
-                          <div className="flex items-start gap-3">
+                          <div 
+                            className="flex items-start gap-3 cursor-pointer"
+                            onClick={() => {
+                              setEventForm({ ...eventForm, templateType: "seasonal" });
+                              setEventTemplateStep("form");
+                            }}
+                          >
                             <div className="p-2 rounded-md bg-orange-100 dark:bg-orange-900/30">
                               <Sparkles className="h-5 w-5 text-orange-600" />
                             </div>
-                            <div>
+                            <div className="flex-1">
                               <p className="font-medium">限定メニュー発売</p>
                               <p className="text-sm text-muted-foreground">季節限定・新メニューの告知に最適</p>
                             </div>
                           </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="mt-2 w-full text-muted-foreground"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewTemplate("seasonal");
+                            }}
+                            data-testid="button-preview-seasonal"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            完成イメージを見る
+                          </Button>
                         </CardContent>
                       </Card>
                       
                       <Card 
-                        className="hover-elevate cursor-pointer border-2 transition-colors"
-                        onClick={() => {
-                          setEventForm({ ...eventForm, templateType: "workshop" });
-                          setEventTemplateStep("form");
-                        }}
+                        className="hover-elevate border-2 transition-colors"
                         data-testid="template-workshop"
                       >
                         <CardContent className="py-4">
-                          <div className="flex items-start gap-3">
+                          <div 
+                            className="flex items-start gap-3 cursor-pointer"
+                            onClick={() => {
+                              setEventForm({ ...eventForm, templateType: "workshop" });
+                              setEventTemplateStep("form");
+                            }}
+                          >
                             <div className="p-2 rounded-md bg-blue-100 dark:bg-blue-900/30">
                               <Users className="h-5 w-5 text-blue-600" />
                             </div>
-                            <div>
+                            <div className="flex-1">
                               <p className="font-medium">ワークショップ・体験</p>
                               <p className="text-sm text-muted-foreground">ラテアート教室、ハンドドリップ講座などに</p>
                             </div>
                           </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="mt-2 w-full text-muted-foreground"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewTemplate("workshop");
+                            }}
+                            data-testid="button-preview-workshop"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            完成イメージを見る
+                          </Button>
                         </CardContent>
                       </Card>
                       
                       <Card 
-                        className="hover-elevate cursor-pointer border-2 transition-colors"
-                        onClick={() => {
-                          setEventForm({ ...eventForm, templateType: "collaboration" });
-                          setEventTemplateStep("form");
-                        }}
+                        className="hover-elevate border-2 transition-colors"
                         data-testid="template-collaboration"
                       >
                         <CardContent className="py-4">
-                          <div className="flex items-start gap-3">
+                          <div 
+                            className="flex items-start gap-3 cursor-pointer"
+                            onClick={() => {
+                              setEventForm({ ...eventForm, templateType: "collaboration" });
+                              setEventTemplateStep("form");
+                            }}
+                          >
                             <div className="p-2 rounded-md bg-purple-100 dark:bg-purple-900/30">
                               <Heart className="h-5 w-5 text-purple-600" />
                             </div>
-                            <div>
+                            <div className="flex-1">
                               <p className="font-medium">コラボ・ポップアップ</p>
                               <p className="text-sm text-muted-foreground">他ブランドとのコラボイベントに</p>
                             </div>
                           </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="mt-2 w-full text-muted-foreground"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewTemplate("collaboration");
+                            }}
+                            data-testid="button-preview-collaboration"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            完成イメージを見る
+                          </Button>
                         </CardContent>
                       </Card>
                     </div>
@@ -2171,6 +2275,139 @@ export function OwnerDashboardPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <Dialog open={previewTemplate !== null} onOpenChange={(open) => !open && setPreviewTemplate(null)}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          {previewTemplate && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  {previewTemplate === "seasonal" && <Sparkles className="h-5 w-5 text-orange-600" />}
+                  {previewTemplate === "workshop" && <Users className="h-5 w-5 text-blue-600" />}
+                  {previewTemplate === "collaboration" && <Heart className="h-5 w-5 text-purple-600" />}
+                  {previewTemplate === "seasonal" ? "限定メニュー発売" :
+                   previewTemplate === "workshop" ? "ワークショップ・体験" : "コラボ・ポップアップ"}
+                  の完成イメージ
+                </DialogTitle>
+                <DialogDescription>
+                  ユーザーに表示されるイベント詳細のサンプルです
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div className="relative rounded-lg overflow-hidden">
+                  <img 
+                    src={templatePreviews[previewTemplate].imageUrl} 
+                    alt={templatePreviews[previewTemplate].title}
+                    className="w-full h-48 object-cover"
+                  />
+                  <div className="absolute top-2 left-2">
+                    <Badge className={`gap-1 border-0 ${
+                      previewTemplate === "seasonal" ? "bg-orange-100 text-orange-700" :
+                      previewTemplate === "workshop" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"
+                    }`}>
+                      {previewTemplate === "seasonal" && <Sparkles className="h-3 w-3" />}
+                      {previewTemplate === "workshop" && <Users className="h-3 w-3" />}
+                      {previewTemplate === "collaboration" && <Heart className="h-3 w-3" />}
+                      {previewTemplate === "seasonal" ? "限定メニュー" :
+                       previewTemplate === "workshop" ? "ワークショップ" : "コラボ"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xl font-bold">{templatePreviews[previewTemplate].title}</h3>
+                  <p className="text-muted-foreground">{templatePreviews[previewTemplate].subtitle}</p>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Store className="h-4 w-4" />
+                  <span>サンプルカフェ</span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm">
+                  <Image className="h-4 w-4 text-muted-foreground" />
+                  <span>
+                    {new Date(templatePreviews[previewTemplate].eventDate).toLocaleDateString("ja-JP", { year: "numeric", month: "long", day: "numeric" })}
+                    {templatePreviews[previewTemplate].eventDate !== templatePreviews[previewTemplate].endDate && 
+                      ` 〜 ${new Date(templatePreviews[previewTemplate].endDate).toLocaleDateString("ja-JP", { month: "long", day: "numeric" })}`}
+                  </span>
+                </div>
+
+                <p className="text-sm leading-relaxed">{templatePreviews[previewTemplate].description}</p>
+
+                {templatePreviews[previewTemplate].menuItems && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-sm">メニュー</h4>
+                    <div className="space-y-2">
+                      {templatePreviews[previewTemplate].menuItems!.map((item, i) => (
+                        <div key={i} className="flex justify-between items-start p-2 rounded-md bg-muted/50">
+                          <div>
+                            <p className="font-medium text-sm">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">{item.description}</p>
+                          </div>
+                          <span className="text-sm font-medium">¥{item.price.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {previewTemplate === "workshop" && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="p-3 rounded-md bg-muted/50">
+                        <p className="text-xs text-muted-foreground">参加費</p>
+                        <p className="font-medium">{templatePreviews.workshop.entryFee}</p>
+                      </div>
+                      <div className="p-3 rounded-md bg-muted/50">
+                        <p className="text-xs text-muted-foreground">定員</p>
+                        <p className="font-medium">{templatePreviews.workshop.capacity}名</p>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-muted/50">
+                      <p className="text-xs text-muted-foreground mb-1">予約方法</p>
+                      <p className="text-sm">{templatePreviews.workshop.bookingMethod}</p>
+                    </div>
+                    <div className="p-3 rounded-md border">
+                      <p className="text-xs text-muted-foreground mb-1">講師</p>
+                      <p className="font-medium">{templatePreviews.workshop.instructorName}</p>
+                      <p className="text-sm text-muted-foreground mt-1">{templatePreviews.workshop.instructorBio}</p>
+                    </div>
+                  </>
+                )}
+
+                {previewTemplate === "collaboration" && (
+                  <div className="p-3 rounded-md border">
+                    <p className="text-xs text-muted-foreground mb-1">コラボパートナー</p>
+                    <p className="font-medium">{templatePreviews.collaboration.partnerName}</p>
+                    <p className="text-sm text-muted-foreground mt-1">{templatePreviews.collaboration.partnerDescription}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2 mt-4">
+                <Button 
+                  className="flex-1"
+                  onClick={() => {
+                    setEventForm({ ...eventForm, templateType: previewTemplate });
+                    setPreviewTemplate(null);
+                    setEventTemplateStep("form");
+                  }}
+                >
+                  このテンプレートで作成
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => setPreviewTemplate(null)}
+                >
+                  閉じる
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
