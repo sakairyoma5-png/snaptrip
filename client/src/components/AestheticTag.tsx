@@ -35,8 +35,11 @@ interface AestheticTagProps {
   selected?: boolean;
 }
 
+const defaultStyle = { bg: "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300", label: "" };
+
 export function AestheticTag({ type, size = "default", onClick, selected }: AestheticTagProps) {
-  const style = aestheticStyles[type];
+  const style = aestheticStyles[type] || defaultStyle;
+  const label = style.label || type;
   
   return (
     <Badge
@@ -51,7 +54,7 @@ export function AestheticTag({ type, size = "default", onClick, selected }: Aest
       onClick={onClick}
       data-testid={`tag-aesthetic-${type}`}
     >
-      {style.label}
+      {label}
     </Badge>
   );
 }
