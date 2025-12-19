@@ -228,6 +228,26 @@ export function OwnerDashboardPage() {
     partnerLogoUrl: "",
   });
 
+  // インスタ特集応募
+  interface InstagramFeatureApp {
+    id: string;
+    ownerId: string;
+    spotId: string;
+    message: string | null;
+    status: string;
+    price: number;
+    isPaid: boolean;
+    completedAt: string | null;
+    createdAt: string;
+    spotName?: string;
+  }
+  const [instagramApps, setInstagramApps] = useState<InstagramFeatureApp[]>([]);
+  const [isInstagramDialogOpen, setIsInstagramDialogOpen] = useState(false);
+  const [instagramForm, setInstagramForm] = useState({
+    spotId: "",
+    message: "",
+  });
+
   const getAuthHeaders = () => {
     const token = localStorage.getItem("ownerToken");
     return {
@@ -405,10 +425,11 @@ export function OwnerDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [spotsRes, menusRes, eventsRes] = await Promise.all([
+      const [spotsRes, menusRes, eventsRes, instagramRes] = await Promise.all([
         fetch("/api/owner/spots", { headers: getAuthHeaders() }),
         fetch("/api/owner/menus", { headers: getAuthHeaders() }),
         fetch("/api/owner/events", { headers: getAuthHeaders() }),
+        fetch("/api/owner/instagram-features", { headers: getAuthHeaders() }),
       ]);
 
       if (spotsRes.ok) {
@@ -425,8 +446,45 @@ export function OwnerDashboardPage() {
         const eventsData = await eventsRes.json();
         setMyEvents(eventsData);
       }
+
+      if (instagramRes.ok) {
+        const instagramData = await instagramRes.json();
+        setInstagramApps(instagramData);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
+    }
+  };
+
+  const handleApplyInstagram = async () => {
+    try {
+      const res = await fetch("/api/owner/instagram-features/apply", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          spotId: instagramForm.spotId,
+          message: instagramForm.message || null,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "応募に失敗しました");
+      }
+
+      toast({
+        title: "成功",
+        description: "インスタ特集に応募しました",
+      });
+      setIsInstagramDialogOpen(false);
+      setInstagramForm({ spotId: "", message: "" });
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "エラー",
+        description: error.message,
+        variant: "destructive",
+      });
     }
   };
 
@@ -840,6 +898,10 @@ export function OwnerDashboardPage() {
             <TabsTrigger value="events" className="gap-1">
               <Image className="h-4 w-4" />
               イベント
+            </TabsTrigger>
+            <TabsTrigger value="instagram" className="gap-1">
+              <Globe className="h-4 w-4" />
+              インスタ特集
             </TabsTrigger>
             <TabsTrigger value="insights" className="gap-1">
               <BarChart3 className="h-4 w-4" />
@@ -1856,6 +1918,140 @@ export function OwnerDashboardPage() {
                   <p className="text-sm mt-2">イベントを作成して、ユーザーにお店をアピールしましょう</p>
                 </CardContent>
               </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="instagram">
+            {!hasActiveSubscription ? (
+              <Card>
+                <CardContent className="py-16 text-center">
+                  <Lock className="h-16 w-16 mx-auto mb-6 text-muted-foreground/50" />
+                  <h3 className="text-xl font-semibold mb-2">インスタ特集はプロプラン限定</h3>
+                  <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+                    プロプランにアップグレードすると、Snaptrip公式インスタグラムへの掲載に応募できます。
+                  </p>
+                  <Link href="/owner/subscribe">
+                    <Button className="gap-2" data-testid="button-upgrade-instagram">
+                      <Sparkles className="h-4 w-4" />
+                      プロプランにアップグレード
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="flex justify-between items-center mb-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">インスタ特集応募</h2>
+                    <p className="text-sm text-muted-foreground">Snaptrip公式インスタグラムに掲載されるチャンス！（掲載後 ¥30,000）</p>
+                  </div>
+                  <Dialog open={isInstagramDialogOpen} onOpenChange={setIsInstagramDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="gap-2" data-testid="button-apply-instagram">
+                        <Plus className="h-4 w-4" />
+                        応募する
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>インスタ特集に応募</DialogTitle>
+                        <DialogDescription>
+                          掲載する店舗を選択してください。承認後、掲載完了時に¥30,000のお支払いとなります。
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label>店舗を選択 *</Label>
+                          <Select
+                            value={instagramForm.spotId}
+                            onValueChange={(value) => setInstagramForm({ ...instagramForm, spotId: value })}
+                          >
+                            <SelectTrigger data-testid="select-instagram-spot">
+                              <SelectValue placeholder="店舗を選択" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {spots.filter(s => s.isPublished).map((spot) => (
+                                <SelectItem key={spot.id} value={spot.id}>
+                                  {spot.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {spots.filter(s => s.isPublished).length === 0 && (
+                            <p className="text-xs text-muted-foreground">公開済みの店舗がありません。先に店舗を公開してください。</p>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <Label>アピールポイント（任意）</Label>
+                          <Textarea
+                            value={instagramForm.message}
+                            onChange={(e) => setInstagramForm({ ...instagramForm, message: e.target.value })}
+                            placeholder="お店の特徴やアピールしたいポイントを記入してください"
+                            data-testid="input-instagram-message"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setIsInstagramDialogOpen(false)}>
+                          キャンセル
+                        </Button>
+                        <Button
+                          onClick={handleApplyInstagram}
+                          disabled={!instagramForm.spotId}
+                          data-testid="button-submit-instagram"
+                        >
+                          応募する
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                {instagramApps.length > 0 ? (
+                  <div className="space-y-4">
+                    {instagramApps.map((app) => (
+                      <Card key={app.id}>
+                        <CardContent className="py-4">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="font-medium">{app.spotName || "店舗"}</p>
+                                <Badge variant={
+                                  app.status === "approved" ? "default" :
+                                  app.status === "completed" ? "secondary" :
+                                  app.status === "rejected" ? "destructive" : "outline"
+                                }>
+                                  {app.status === "pending" ? "審査中" :
+                                   app.status === "approved" ? "承認済み" :
+                                   app.status === "completed" ? "掲載完了" :
+                                   app.status === "rejected" ? "却下" : app.status}
+                                </Badge>
+                                {app.status === "completed" && !app.isPaid && (
+                                  <Badge variant="destructive">支払い待ち</Badge>
+                                )}
+                              </div>
+                              {app.message && (
+                                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{app.message}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground mt-2">
+                                応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="py-12 text-center text-muted-foreground">
+                      <Globe className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>インスタ特集への応募がありません</p>
+                      <p className="text-sm mt-2">応募すると、Snaptrip公式インスタで紹介されるチャンスです</p>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
           </TabsContent>
 
