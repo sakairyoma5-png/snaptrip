@@ -179,6 +179,8 @@ export const events = pgTable("events", {
   ctaUrl: text("cta_url"), // ボタンリンク
   // 限定メニュー（seasonal, collaboration用）
   menuItems: text("menu_items"), // JSON形式: [{name, price, description}]
+  recommendedWay: text("recommended_way"), // おすすめの飲み方
+  specialFeatures: text("special_features"), // こだわりポイント
   // ワークショップ用フィールド
   capacity: integer("capacity"), // 定員
   bookingMethod: text("booking_method"), // 予約方法

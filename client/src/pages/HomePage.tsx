@@ -406,6 +406,23 @@ export function HomePage() {
                     </div>
                   )}
                   
+                  {templateType === "seasonal" && (selectedEvent.recommendedWay || selectedEvent.specialFeatures) && (
+                    <div className="space-y-3">
+                      {selectedEvent.recommendedWay && (
+                        <div className="p-3 rounded-md border">
+                          <p className="text-xs text-muted-foreground mb-1">おすすめの飲み方</p>
+                          <p className="text-sm">{selectedEvent.recommendedWay}</p>
+                        </div>
+                      )}
+                      {selectedEvent.specialFeatures && (
+                        <div className="p-3 rounded-md border">
+                          <p className="text-xs text-muted-foreground mb-1">こだわりポイント</p>
+                          <p className="text-sm">{selectedEvent.specialFeatures}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
                   {selectedEvent.entryFee && (
                     <div className="p-3 rounded-md bg-muted/50">
                       <p className="text-xs text-muted-foreground">参加費</p>
