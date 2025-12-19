@@ -161,6 +161,19 @@ export const events = pgTable("events", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// インスタ特集応募
+export const instagramFeatureApplications = pgTable("instagram_feature_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").notNull().references(() => storeOwners.id),
+  spotId: varchar("spot_id").notNull().references(() => spots.id),
+  message: text("message"),
+  status: text("status").default("pending"), // pending, approved, rejected, completed
+  price: integer("price").default(30000), // ¥30,000
+  isPaid: boolean("is_paid").default(false),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -220,6 +233,11 @@ export const insertEventSchema = createInsertSchema(events).omit({
   createdAt: true,
 });
 
+export const insertInstagramFeatureApplicationSchema = createInsertSchema(instagramFeatureApplications).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertAdmin = z.infer<typeof insertAdminSchema>;
@@ -242,6 +260,8 @@ export type InsertMenuView = z.infer<typeof insertMenuViewSchema>;
 export type MenuView = typeof menuViews.$inferSelect;
 export type InsertEvent = z.infer<typeof insertEventSchema>;
 export type Event = typeof events.$inferSelect;
+export type InsertInstagramFeatureApplication = z.infer<typeof insertInstagramFeatureApplicationSchema>;
+export type InstagramFeatureApplication = typeof instagramFeatureApplications.$inferSelect;
 
 export const aestheticTypes = [
   "korean", "moody", "bright", "minimal", "botanical", 
