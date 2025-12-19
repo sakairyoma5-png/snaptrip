@@ -1435,7 +1435,13 @@ export async function registerRoutes(
 
   app.post("/api/owner/events", ownerAuth, async (req: AuthRequest, res) => {
     try {
-      const { spotId, title, description, imageUrl, eventDate, endDate } = req.body;
+      const { 
+        spotId, title, description, imageUrl, eventDate, endDate,
+        templateType, subtitle, galleryImages, entryFee, ctaText, ctaUrl,
+        menuItems, capacity, bookingMethod, instructorName, instructorBio,
+        partnerName, partnerDescription, partnerLogoUrl
+      } = req.body;
+      
       if (!spotId || !title || !description || !imageUrl) {
         return res.status(400).json({ error: "スポットID、タイトル、説明、画像URLは必須です" });
       }
@@ -1453,6 +1459,20 @@ export async function registerRoutes(
         imageUrl,
         eventDate: eventDate ? new Date(eventDate) : null,
         endDate: endDate ? new Date(endDate) : null,
+        templateType: templateType || "seasonal",
+        subtitle: subtitle || null,
+        galleryImages: galleryImages || null,
+        entryFee: entryFee || null,
+        ctaText: ctaText || null,
+        ctaUrl: ctaUrl || null,
+        menuItems: menuItems || null,
+        capacity: capacity || null,
+        bookingMethod: bookingMethod || null,
+        instructorName: instructorName || null,
+        instructorBio: instructorBio || null,
+        partnerName: partnerName || null,
+        partnerDescription: partnerDescription || null,
+        partnerLogoUrl: partnerLogoUrl || null,
       });
       res.json(event);
     } catch (error) {
