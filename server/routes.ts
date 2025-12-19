@@ -1264,6 +1264,142 @@ export async function registerRoutes(
     }
   });
 
+  // ===== Instagram Feature Applications (Owner) =====
+
+  app.get("/api/owner/instagram-features", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getInstagramFeatureApplicationsByOwner(req.ownerId!);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching instagram feature applications:", error);
+      res.status(500).json({ error: "インスタ特集応募一覧の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/owner/instagram-features/apply", ownerAuth, async (req: AuthRequest, res) => {
+    try {
+      const owner = await storage.getStoreOwner(req.ownerId!);
+      if (!owner || owner.subscriptionStatus !== "active") {
+        return res.status(403).json({ error: "Proプラン加入者のみ応募できます" });
+      }
+      
+      const { spotId, message } = req.body;
+      if (!spotId) {
+        return res.status(400).json({ error: "スポットを選択してください" });
+      }
+      
+      const spot = await storage.getSpot(spotId);
+      if (!spot || spot.ownerId !== req.ownerId) {
+        return res.status(403).json({ error: "このスポットへのアクセス権限がありません" });
+      }
+      
+      const application = await storage.createInstagramFeatureApplication({
+        ownerId: req.ownerId!,
+        spotId,
+        message: message || null,
+        status: "pending",
+        price: 30000,
+        isPaid: false,
+      });
+      
+      res.json(application);
+    } catch (error) {
+      console.error("Error applying for instagram feature:", error);
+      res.status(500).json({ error: "インスタ特集への応募に失敗しました" });
+    }
+  });
+
+  // ===== Instagram Feature Applications (Admin) =====
+
+  app.get("/api/admin/instagram-features", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const applications = await storage.getAllInstagramFeatureApplications();
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching instagram feature applications:", error);
+      res.status(500).json({ error: "インスタ特集応募一覧の取得に失敗しました" });
+    }
+  });
+
+  app.get("/api/admin/instagram-features/:id/spot", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      
+      const spot = await storage.getSpot(application.spotId);
+      const owner = await storage.getStoreOwner(application.ownerId);
+      const menus = await storage.getMenusByOwner(application.ownerId);
+      const spotMenus = menus.filter(m => m.spotId === application.spotId);
+      
+      res.json({
+        spot,
+        owner: owner ? { id: owner.id, displayName: owner.displayName, email: owner.email, phone: owner.phone } : null,
+        menus: spotMenus,
+      });
+    } catch (error) {
+      console.error("Error fetching spot details:", error);
+      res.status(500).json({ error: "店舗情報の取得に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/instagram-features/:id/approve", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      
+      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
+        status: "approved",
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error approving application:", error);
+      res.status(500).json({ error: "応募の承認に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/instagram-features/:id/reject", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      
+      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
+        status: "rejected",
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error rejecting application:", error);
+      res.status(500).json({ error: "応募の却下に失敗しました" });
+    }
+  });
+
+  app.post("/api/admin/instagram-features/:id/complete", adminAuth, async (req: AuthRequest, res) => {
+    try {
+      const application = await storage.getInstagramFeatureApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ error: "応募が見つかりません" });
+      }
+      
+      if (application.status !== "approved") {
+        return res.status(400).json({ error: "承認済みの応募のみ完了にできます" });
+      }
+      
+      const updated = await storage.updateInstagramFeatureApplication(req.params.id, {
+        status: "completed",
+        completedAt: new Date(),
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error completing application:", error);
+      res.status(500).json({ error: "応募の完了処理に失敗しました" });
+    }
+  });
+
   // ===== Events API (Public) =====
 
   app.get("/api/events", async (_req, res) => {
