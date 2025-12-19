@@ -64,13 +64,35 @@ interface MenuWithSpot extends Menu {
   ownerName?: string;
 }
 
-interface InstagramFeatureApp {
+interface FeatureCampaign {
   id: string;
+  title: string;
+  theme: string | null;
+  description: string | null;
+  coverImageUrl: string | null;
+  maxSpots: number;
+  maxPhotos: number;
+  status: string;
+  waveNumber: number | null;
+  parentCampaignId: string | null;
+  price: number;
+  applicationDeadline: string | null;
+  publishedAt: string | null;
+  closedAt: string | null;
+  createdAt: string;
+  applicationCount?: number;
+  selectedCount?: number;
+}
+
+interface FeatureApplication {
+  id: string;
+  campaignId: string;
   ownerId: string;
   spotId: string;
+  photos: string[];
   message: string | null;
   status: string;
-  price: number;
+  slotNumber: number | null;
   isPaid: boolean;
   completedAt: string | null;
   createdAt: string;
@@ -153,14 +175,36 @@ export function AdminDashboardPage() {
     enabled: activeTab === "menus",
   });
 
-  const { data: instagramApps, isLoading: instagramLoading } = useQuery<InstagramFeatureApp[]>({
-    queryKey: ["/api/admin/instagram-features"],
+  const { data: featureCampaigns, isLoading: campaignsLoading, refetch: refetchCampaigns } = useQuery<FeatureCampaign[]>({
+    queryKey: ["/api/admin/feature-campaigns"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/instagram-features", { headers: getAuthHeaders() });
-      if (!res.ok) throw new Error("Failed to fetch instagram features");
+      const res = await fetch("/api/admin/feature-campaigns", { headers: getAuthHeaders() });
+      if (!res.ok) throw new Error("Failed to fetch feature campaigns");
       return res.json();
     },
-    enabled: activeTab === "instagram",
+    enabled: activeTab === "campaigns",
+  });
+
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
+  const [showCampaignDialog, setShowCampaignDialog] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<FeatureCampaign | null>(null);
+  const [campaignForm, setCampaignForm] = useState({
+    title: "",
+    theme: "",
+    description: "",
+    coverImageUrl: "",
+    maxSpots: 3,
+    maxPhotos: 3,
+  });
+
+  const { data: campaignApplications, isLoading: applicationsLoading } = useQuery<FeatureApplication[]>({
+    queryKey: ["/api/admin/feature-campaigns", selectedCampaignId, "applications"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/feature-campaigns/${selectedCampaignId}/applications`, { headers: getAuthHeaders() });
+      if (!res.ok) throw new Error("Failed to fetch applications");
+      return res.json();
+    },
+    enabled: !!selectedCampaignId,
   });
 
   const approveMutation = useMutation({
@@ -267,27 +311,145 @@ export function AdminDashboardPage() {
     },
   });
 
-  const approveInstagramMutation = useMutation({
-    mutationFn: async (appId: string) => {
-      const res = await fetch(`/api/admin/instagram-features/${appId}/approve`, {
+  // Campaign mutations
+  const createCampaignMutation = useMutation({
+    mutationFn: async (data: typeof campaignForm) => {
+      const res = await fetch("/api/admin/feature-campaigns", {
         method: "POST",
-        headers: getAuthHeaders(),
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to approve");
+      if (!res.ok) throw new Error("Failed to create campaign");
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
-      toast({ title: "承認完了", description: "インスタ特集応募を承認しました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      setShowCampaignDialog(false);
+      setCampaignForm({ title: "", theme: "", description: "", coverImageUrl: "", maxSpots: 3, maxPhotos: 3 });
+      toast({ title: "作成完了", description: "特集キャンペーンを作成しました" });
     },
     onError: () => {
-      toast({ title: "エラー", description: "承認に失敗しました", variant: "destructive" });
+      toast({ title: "エラー", description: "作成に失敗しました", variant: "destructive" });
     },
   });
 
-  const rejectInstagramMutation = useMutation({
+  const updateCampaignMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<typeof campaignForm> }) => {
+      const res = await fetch(`/api/admin/feature-campaigns/${id}`, {
+        method: "PUT",
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update campaign");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      setShowCampaignDialog(false);
+      setEditingCampaign(null);
+      setCampaignForm({ title: "", theme: "", description: "", coverImageUrl: "", maxSpots: 3, maxPhotos: 3 });
+      toast({ title: "更新完了", description: "特集キャンペーンを更新しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "更新に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const publishCampaignMutation = useMutation({
+    mutationFn: async (campaignId: string) => {
+      const res = await fetch(`/api/admin/feature-campaigns/${campaignId}/publish`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to publish");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "公開完了", description: "特集キャンペーンを公開しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "公開に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const closeCampaignMutation = useMutation({
+    mutationFn: async (campaignId: string) => {
+      const res = await fetch(`/api/admin/feature-campaigns/${campaignId}/close`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to close");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "終了完了", description: "特集キャンペーンを終了しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "終了に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const deleteCampaignMutation = useMutation({
+    mutationFn: async (campaignId: string) => {
+      const res = await fetch(`/api/admin/feature-campaigns/${campaignId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to delete");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "削除完了", description: "特集キャンペーンを削除しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "削除に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const createWaveMutation = useMutation({
+    mutationFn: async (campaignId: string) => {
+      const res = await fetch(`/api/admin/feature-campaigns/${campaignId}/create-wave`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to create wave");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "作成完了", description: "第二弾を作成しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "作成に失敗しました", variant: "destructive" });
+    },
+  });
+
+  // Application mutations
+  const selectApplicationMutation = useMutation({
     mutationFn: async (appId: string) => {
-      const res = await fetch(`/api/admin/instagram-features/${appId}/reject`, {
+      const res = await fetch(`/api/admin/feature-applications/${appId}/select`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to select");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns", selectedCampaignId, "applications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "選出完了", description: "応募を選出しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "選出に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const rejectApplicationMutation = useMutation({
+    mutationFn: async (appId: string) => {
+      const res = await fetch(`/api/admin/feature-applications/${appId}/reject`, {
         method: "POST",
         headers: getAuthHeaders(),
       });
@@ -295,17 +457,18 @@ export function AdminDashboardPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
-      toast({ title: "却下完了", description: "インスタ特集応募を却下しました" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns", selectedCampaignId, "applications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "却下完了", description: "応募を却下しました" });
     },
     onError: () => {
       toast({ title: "エラー", description: "却下に失敗しました", variant: "destructive" });
     },
   });
 
-  const completeInstagramMutation = useMutation({
+  const completeApplicationMutation = useMutation({
     mutationFn: async (appId: string) => {
-      const res = await fetch(`/api/admin/instagram-features/${appId}/complete`, {
+      const res = await fetch(`/api/admin/feature-applications/${appId}/complete`, {
         method: "POST",
         headers: getAuthHeaders(),
       });
@@ -313,8 +476,9 @@ export function AdminDashboardPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
-      toast({ title: "掲載完了", description: "インスタ特集を掲載完了としました。オーナーに支払い請求を行ってください。" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns", selectedCampaignId, "applications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feature-campaigns"] });
+      toast({ title: "掲載完了", description: "掲載完了としました。オーナーに支払い請求を行ってください。" });
     },
     onError: () => {
       toast({ title: "エラー", description: "完了処理に失敗しました", variant: "destructive" });
@@ -377,9 +541,9 @@ export function AdminDashboardPage() {
               <UtensilsCrossed className="h-4 w-4 mr-1" />
               メニュー
             </TabsTrigger>
-            <TabsTrigger value="instagram" data-testid="tab-instagram">
+            <TabsTrigger value="campaigns" data-testid="tab-campaigns">
               <Sparkles className="h-4 w-4 mr-1" />
-              インスタ特集
+              特集キャンペーン
             </TabsTrigger>
           </TabsList>
 
@@ -742,90 +906,361 @@ export function AdminDashboardPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="instagram">
-            {instagramLoading ? (
+          <TabsContent value="campaigns">
+            <div className="mb-4 flex justify-between items-center">
+              <h3 className="text-lg font-semibold">特集キャンペーン管理</h3>
+              <Dialog open={showCampaignDialog} onOpenChange={(open) => {
+                setShowCampaignDialog(open);
+                if (!open) {
+                  setEditingCampaign(null);
+                  setCampaignForm({ title: "", theme: "", description: "", coverImageUrl: "", maxSpots: 3, maxPhotos: 3 });
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-create-campaign">
+                    <Plus className="h-4 w-4 mr-1" />
+                    新規キャンペーン
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingCampaign ? "キャンペーン編集" : "新規キャンペーン作成"}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div>
+                      <Label htmlFor="campaign-title">タイトル</Label>
+                      <Input
+                        id="campaign-title"
+                        value={campaignForm.title}
+                        onChange={(e) => setCampaignForm(f => ({ ...f, title: e.target.value }))}
+                        placeholder="例: 春のお花見カフェ特集"
+                        data-testid="input-campaign-title"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="campaign-theme">テーマ</Label>
+                      <Input
+                        id="campaign-theme"
+                        value={campaignForm.theme}
+                        onChange={(e) => setCampaignForm(f => ({ ...f, theme: e.target.value }))}
+                        placeholder="例: 桜、お花見、和風"
+                        data-testid="input-campaign-theme"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="campaign-description">説明</Label>
+                      <Textarea
+                        id="campaign-description"
+                        value={campaignForm.description}
+                        onChange={(e) => setCampaignForm(f => ({ ...f, description: e.target.value }))}
+                        placeholder="キャンペーンの詳細説明"
+                        data-testid="input-campaign-description"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="campaign-image">カバー画像URL</Label>
+                      <Input
+                        id="campaign-image"
+                        value={campaignForm.coverImageUrl}
+                        onChange={(e) => setCampaignForm(f => ({ ...f, coverImageUrl: e.target.value }))}
+                        placeholder="https://..."
+                        data-testid="input-campaign-image"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="campaign-max-spots">最大選出数</Label>
+                        <Input
+                          id="campaign-max-spots"
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={campaignForm.maxSpots}
+                          onChange={(e) => setCampaignForm(f => ({ ...f, maxSpots: parseInt(e.target.value) || 3 }))}
+                          data-testid="input-campaign-max-spots"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="campaign-max-photos">写真枚数上限</Label>
+                        <Input
+                          id="campaign-max-photos"
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={campaignForm.maxPhotos}
+                          onChange={(e) => setCampaignForm(f => ({ ...f, maxPhotos: parseInt(e.target.value) || 3 }))}
+                          data-testid="input-campaign-max-photos"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowCampaignDialog(false)}
+                    >
+                      キャンセル
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        if (editingCampaign) {
+                          updateCampaignMutation.mutate({ id: editingCampaign.id, data: campaignForm });
+                        } else {
+                          createCampaignMutation.mutate(campaignForm);
+                        }
+                      }}
+                      disabled={createCampaignMutation.isPending || updateCampaignMutation.isPending || !campaignForm.title}
+                      data-testid="button-save-campaign"
+                    >
+                      {createCampaignMutation.isPending || updateCampaignMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                      ) : null}
+                      {editingCampaign ? "更新" : "作成"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {campaignsLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
-            ) : instagramApps && instagramApps.length > 0 ? (
-              <div className="space-y-3">
-                {instagramApps.map((app) => (
-                  <Card key={app.id}>
+            ) : featureCampaigns && featureCampaigns.length > 0 ? (
+              <div className="space-y-4">
+                {featureCampaigns.map((campaign) => (
+                  <Card key={campaign.id}>
                     <CardContent className="py-4">
                       <div className="flex items-start gap-4">
+                        {campaign.coverImageUrl && (
+                          <img
+                            src={campaign.coverImageUrl}
+                            alt={campaign.title}
+                            className="w-20 h-20 rounded-lg object-cover"
+                          />
+                        )}
                         <div className="flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-2">
-                            <p className="font-medium">{app.spotName || "店舗"}</p>
+                            <p className="font-medium text-lg">{campaign.title}</p>
+                            {campaign.waveNumber && campaign.waveNumber > 1 && (
+                              <Badge variant="outline">第{campaign.waveNumber}弾</Badge>
+                            )}
                             <Badge variant={
-                              app.status === "approved" ? "default" :
-                              app.status === "completed" ? "secondary" :
-                              app.status === "rejected" ? "destructive" : "outline"
+                              campaign.status === "published" ? "default" :
+                              campaign.status === "closed" ? "secondary" : "outline"
                             }>
-                              {app.status === "pending" ? "審査中" :
-                               app.status === "approved" ? "承認済み" :
-                               app.status === "completed" ? "掲載完了" :
-                               app.status === "rejected" ? "却下" : app.status}
+                              {campaign.status === "draft" ? "下書き" :
+                               campaign.status === "published" ? "募集中" :
+                               campaign.status === "closed" ? "終了" : campaign.status}
                             </Badge>
-                            {app.status === "completed" && !app.isPaid && (
-                              <Badge variant="destructive">支払い待ち</Badge>
-                            )}
-                            {app.status === "completed" && app.isPaid && (
-                              <Badge variant="secondary">支払済み</Badge>
-                            )}
                           </div>
-                          <p className="text-sm text-muted-foreground">
-                            オーナー: {app.ownerName} ({app.ownerEmail})
-                          </p>
-                          {app.message && (
-                            <p className="text-sm text-muted-foreground mt-2 p-2 bg-muted rounded">
-                              {app.message}
-                            </p>
+                          {campaign.theme && (
+                            <p className="text-sm text-muted-foreground mb-1">テーマ: {campaign.theme}</p>
                           )}
-                          <p className="text-xs text-muted-foreground mt-2">
-                            応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
-                            {app.completedAt && ` | 完了日: ${new Date(app.completedAt).toLocaleDateString('ja-JP')}`}
+                          <p className="text-sm">
+                            応募: {campaign.applicationCount || 0}件 / 選出: {campaign.selectedCount || 0}/{campaign.maxSpots}枠
                           </p>
-                          <p className="text-sm font-medium mt-1">
-                            料金: ¥{app.price.toLocaleString()}
+                          <p className="text-sm text-muted-foreground">
+                            料金: ¥{campaign.price.toLocaleString()} / 写真: 最大{campaign.maxPhotos}枚
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            作成日: {new Date(campaign.createdAt).toLocaleDateString('ja-JP')}
+                            {campaign.publishedAt && ` | 公開日: ${new Date(campaign.publishedAt).toLocaleDateString('ja-JP')}`}
                           </p>
                         </div>
                         <div className="flex flex-col gap-2">
-                          {app.status === "pending" && (
+                          {campaign.status === "draft" && (
                             <>
                               <Button
                                 size="sm"
-                                onClick={() => approveInstagramMutation.mutate(app.id)}
-                                disabled={approveInstagramMutation.isPending}
-                                data-testid={`button-approve-instagram-${app.id}`}
+                                onClick={() => publishCampaignMutation.mutate(campaign.id)}
+                                disabled={publishCampaignMutation.isPending}
+                                data-testid={`button-publish-campaign-${campaign.id}`}
                               >
-                                <Check className="h-4 w-4 mr-1" />
-                                承認
+                                公開
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditingCampaign(campaign);
+                                  setCampaignForm({
+                                    title: campaign.title,
+                                    theme: campaign.theme || "",
+                                    description: campaign.description || "",
+                                    coverImageUrl: campaign.coverImageUrl || "",
+                                    maxSpots: campaign.maxSpots,
+                                    maxPhotos: campaign.maxPhotos,
+                                  });
+                                  setShowCampaignDialog(true);
+                                }}
+                                data-testid={`button-edit-campaign-${campaign.id}`}
+                              >
+                                <Pencil className="h-4 w-4" />
                               </Button>
                               <Button
                                 size="sm"
                                 variant="destructive"
-                                onClick={() => rejectInstagramMutation.mutate(app.id)}
-                                disabled={rejectInstagramMutation.isPending}
-                                data-testid={`button-reject-instagram-${app.id}`}
+                                onClick={() => {
+                                  if (confirm("このキャンペーンを削除しますか？")) {
+                                    deleteCampaignMutation.mutate(campaign.id);
+                                  }
+                                }}
+                                disabled={deleteCampaignMutation.isPending}
+                                data-testid={`button-delete-campaign-${campaign.id}`}
                               >
-                                <X className="h-4 w-4 mr-1" />
-                                却下
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </>
                           )}
-                          {app.status === "approved" && (
-                            <Button
-                              size="sm"
-                              onClick={() => completeInstagramMutation.mutate(app.id)}
-                              disabled={completeInstagramMutation.isPending}
-                              data-testid={`button-complete-instagram-${app.id}`}
-                            >
-                              <Check className="h-4 w-4 mr-1" />
-                              掲載完了
-                            </Button>
+                          {campaign.status === "published" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setSelectedCampaignId(selectedCampaignId === campaign.id ? null : campaign.id)}
+                                data-testid={`button-view-applications-${campaign.id}`}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                応募を見る
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => closeCampaignMutation.mutate(campaign.id)}
+                                disabled={closeCampaignMutation.isPending}
+                                data-testid={`button-close-campaign-${campaign.id}`}
+                              >
+                                募集終了
+                              </Button>
+                            </>
+                          )}
+                          {campaign.status === "closed" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setSelectedCampaignId(selectedCampaignId === campaign.id ? null : campaign.id)}
+                                data-testid={`button-view-applications-closed-${campaign.id}`}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                応募を見る
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => createWaveMutation.mutate(campaign.id)}
+                                disabled={createWaveMutation.isPending}
+                                data-testid={`button-create-wave-${campaign.id}`}
+                              >
+                                <Plus className="h-4 w-4 mr-1" />
+                                第二弾作成
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
+
+                      {selectedCampaignId === campaign.id && (
+                        <div className="mt-4 pt-4 border-t">
+                          <h4 className="font-medium mb-3">応募一覧</h4>
+                          {applicationsLoading ? (
+                            <div className="flex items-center justify-center py-4">
+                              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            </div>
+                          ) : campaignApplications && campaignApplications.length > 0 ? (
+                            <div className="space-y-3">
+                              {campaignApplications.map((app) => (
+                                <Card key={app.id} className="bg-muted/50">
+                                  <CardContent className="py-3">
+                                    <div className="flex items-start gap-4">
+                                      <div className="flex gap-2">
+                                        {app.photos && app.photos.slice(0, 3).map((photo, i) => (
+                                          <img
+                                            key={i}
+                                            src={photo}
+                                            alt={`応募写真${i + 1}`}
+                                            className="w-16 h-16 rounded object-cover"
+                                          />
+                                        ))}
+                                      </div>
+                                      <div className="flex-1">
+                                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                                          <p className="font-medium">{app.spotName || "店舗"}</p>
+                                          <Badge variant={
+                                            app.status === "selected" ? "default" :
+                                            app.status === "completed" ? "secondary" :
+                                            app.status === "rejected" ? "destructive" : "outline"
+                                          }>
+                                            {app.status === "pending" ? "審査中" :
+                                             app.status === "selected" ? `選出（${app.slotNumber}枠目）` :
+                                             app.status === "completed" ? "掲載完了" :
+                                             app.status === "rejected" ? "却下" : app.status}
+                                          </Badge>
+                                          {app.status === "completed" && !app.isPaid && (
+                                            <Badge variant="destructive">支払い待ち</Badge>
+                                          )}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">
+                                          {app.ownerName} ({app.ownerEmail})
+                                        </p>
+                                        {app.message && (
+                                          <p className="text-sm text-muted-foreground mt-1 p-2 bg-background rounded">
+                                            {app.message}
+                                          </p>
+                                        )}
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                          応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
+                                        </p>
+                                      </div>
+                                      <div className="flex flex-col gap-2">
+                                        {app.status === "pending" && (
+                                          <>
+                                            <Button
+                                              size="sm"
+                                              onClick={() => selectApplicationMutation.mutate(app.id)}
+                                              disabled={selectApplicationMutation.isPending || (campaign.selectedCount || 0) >= campaign.maxSpots}
+                                              data-testid={`button-select-app-${app.id}`}
+                                            >
+                                              <Check className="h-4 w-4 mr-1" />
+                                              選出
+                                            </Button>
+                                            <Button
+                                              size="sm"
+                                              variant="destructive"
+                                              onClick={() => rejectApplicationMutation.mutate(app.id)}
+                                              disabled={rejectApplicationMutation.isPending}
+                                              data-testid={`button-reject-app-${app.id}`}
+                                            >
+                                              <X className="h-4 w-4 mr-1" />
+                                              却下
+                                            </Button>
+                                          </>
+                                        )}
+                                        {app.status === "selected" && (
+                                          <Button
+                                            size="sm"
+                                            onClick={() => completeApplicationMutation.mutate(app.id)}
+                                            disabled={completeApplicationMutation.isPending}
+                                            data-testid={`button-complete-app-${app.id}`}
+                                          >
+                                            <Check className="h-4 w-4 mr-1" />
+                                            掲載完了
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </CardContent>
+                                </Card>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-muted-foreground py-4 text-center">
+                              まだ応募がありません
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}
@@ -834,7 +1269,8 @@ export function AdminDashboardPage() {
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground">
                   <Sparkles className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>インスタ特集応募がありません</p>
+                  <p>特集キャンペーンがありません</p>
+                  <p className="text-sm mt-2">「新規キャンペーン」ボタンから作成してください</p>
                 </CardContent>
               </Card>
             )}
