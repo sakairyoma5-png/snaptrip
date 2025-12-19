@@ -64,6 +64,21 @@ interface MenuWithSpot extends Menu {
   ownerName?: string;
 }
 
+interface InstagramFeatureApp {
+  id: string;
+  ownerId: string;
+  spotId: string;
+  message: string | null;
+  status: string;
+  price: number;
+  isPaid: boolean;
+  completedAt: string | null;
+  createdAt: string;
+  spotName?: string;
+  ownerName?: string;
+  ownerEmail?: string;
+}
+
 export function AdminDashboardPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -136,6 +151,16 @@ export function AdminDashboardPage() {
       return res.json();
     },
     enabled: activeTab === "menus",
+  });
+
+  const { data: instagramApps, isLoading: instagramLoading } = useQuery<InstagramFeatureApp[]>({
+    queryKey: ["/api/admin/instagram-features"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/instagram-features", { headers: getAuthHeaders() });
+      if (!res.ok) throw new Error("Failed to fetch instagram features");
+      return res.json();
+    },
+    enabled: activeTab === "instagram",
   });
 
   const approveMutation = useMutation({
@@ -242,6 +267,60 @@ export function AdminDashboardPage() {
     },
   });
 
+  const approveInstagramMutation = useMutation({
+    mutationFn: async (appId: string) => {
+      const res = await fetch(`/api/admin/instagram-features/${appId}/approve`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to approve");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
+      toast({ title: "承認完了", description: "インスタ特集応募を承認しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "承認に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const rejectInstagramMutation = useMutation({
+    mutationFn: async (appId: string) => {
+      const res = await fetch(`/api/admin/instagram-features/${appId}/reject`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to reject");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
+      toast({ title: "却下完了", description: "インスタ特集応募を却下しました" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "却下に失敗しました", variant: "destructive" });
+    },
+  });
+
+  const completeInstagramMutation = useMutation({
+    mutationFn: async (appId: string) => {
+      const res = await fetch(`/api/admin/instagram-features/${appId}/complete`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to complete");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/instagram-features"] });
+      toast({ title: "掲載完了", description: "インスタ特集を掲載完了としました。オーナーに支払い請求を行ってください。" });
+    },
+    onError: () => {
+      toast({ title: "エラー", description: "完了処理に失敗しました", variant: "destructive" });
+    },
+  });
+
   const handleLogout = () => {
     localStorage.removeItem("adminToken");
     localStorage.removeItem("adminData");
@@ -297,6 +376,10 @@ export function AdminDashboardPage() {
             <TabsTrigger value="menus" data-testid="tab-menus">
               <UtensilsCrossed className="h-4 w-4 mr-1" />
               メニュー
+            </TabsTrigger>
+            <TabsTrigger value="instagram" data-testid="tab-instagram">
+              <Sparkles className="h-4 w-4 mr-1" />
+              インスタ特集
             </TabsTrigger>
           </TabsList>
 
@@ -654,6 +737,104 @@ export function AdminDashboardPage() {
                 <CardContent className="py-12 text-center text-muted-foreground">
                   <UtensilsCrossed className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>メニューがありません</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="instagram">
+            {instagramLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : instagramApps && instagramApps.length > 0 ? (
+              <div className="space-y-3">
+                {instagramApps.map((app) => (
+                  <Card key={app.id}>
+                    <CardContent className="py-4">
+                      <div className="flex items-start gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 flex-wrap mb-2">
+                            <p className="font-medium">{app.spotName || "店舗"}</p>
+                            <Badge variant={
+                              app.status === "approved" ? "default" :
+                              app.status === "completed" ? "secondary" :
+                              app.status === "rejected" ? "destructive" : "outline"
+                            }>
+                              {app.status === "pending" ? "審査中" :
+                               app.status === "approved" ? "承認済み" :
+                               app.status === "completed" ? "掲載完了" :
+                               app.status === "rejected" ? "却下" : app.status}
+                            </Badge>
+                            {app.status === "completed" && !app.isPaid && (
+                              <Badge variant="destructive">支払い待ち</Badge>
+                            )}
+                            {app.status === "completed" && app.isPaid && (
+                              <Badge variant="secondary">支払済み</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            オーナー: {app.ownerName} ({app.ownerEmail})
+                          </p>
+                          {app.message && (
+                            <p className="text-sm text-muted-foreground mt-2 p-2 bg-muted rounded">
+                              {app.message}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-2">
+                            応募日: {new Date(app.createdAt).toLocaleDateString('ja-JP')}
+                            {app.completedAt && ` | 完了日: ${new Date(app.completedAt).toLocaleDateString('ja-JP')}`}
+                          </p>
+                          <p className="text-sm font-medium mt-1">
+                            料金: ¥{app.price.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          {app.status === "pending" && (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => approveInstagramMutation.mutate(app.id)}
+                                disabled={approveInstagramMutation.isPending}
+                                data-testid={`button-approve-instagram-${app.id}`}
+                              >
+                                <Check className="h-4 w-4 mr-1" />
+                                承認
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => rejectInstagramMutation.mutate(app.id)}
+                                disabled={rejectInstagramMutation.isPending}
+                                data-testid={`button-reject-instagram-${app.id}`}
+                              >
+                                <X className="h-4 w-4 mr-1" />
+                                却下
+                              </Button>
+                            </>
+                          )}
+                          {app.status === "approved" && (
+                            <Button
+                              size="sm"
+                              onClick={() => completeInstagramMutation.mutate(app.id)}
+                              disabled={completeInstagramMutation.isPending}
+                              data-testid={`button-complete-instagram-${app.id}`}
+                            >
+                              <Check className="h-4 w-4 mr-1" />
+                              掲載完了
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <Sparkles className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>インスタ特集応募がありません</p>
                 </CardContent>
               </Card>
             )}
