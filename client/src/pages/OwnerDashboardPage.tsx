@@ -53,26 +53,6 @@ interface InsightsData {
 
 const CHART_COLORS = ["#f97316", "#22c55e", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6"];
 
-interface FeaturedCollection {
-  id: string;
-  title: string;
-  description: string | null;
-  imageUrl: string;
-  isAcceptingApplications: boolean;
-  featureFee: number;
-}
-
-interface FeatureApplication {
-  id: string;
-  featureId: string;
-  spotId: string;
-  status: string;
-  message: string | null;
-  createdAt: string;
-  featureTitle?: string;
-  spotName?: string;
-}
-
 type EventTemplateType = "seasonal" | "workshop" | "collaboration";
 
 interface MenuItem {
@@ -217,14 +197,9 @@ export function OwnerDashboardPage() {
     category: "drink",
   });
 
-  const [acceptingFeatures, setAcceptingFeatures] = useState<FeaturedCollection[]>([]);
-  const [myApplications, setMyApplications] = useState<FeatureApplication[]>([]);
   const [myEvents, setMyEvents] = useState<EventData[]>([]);
-  const [isFeatureAppDialogOpen, setIsFeatureAppDialogOpen] = useState(false);
   const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
-  const [selectedFeatureId, setSelectedFeatureId] = useState("");
   const [selectedSpotId, setSelectedSpotId] = useState("");
-  const [applicationMessage, setApplicationMessage] = useState("");
   const [editingEvent, setEditingEvent] = useState<EventData | null>(null);
   const [eventTemplateStep, setEventTemplateStep] = useState<"select" | "form">("select");
   const [previewTemplate, setPreviewTemplate] = useState<EventTemplateType | null>(null);
@@ -430,11 +405,9 @@ export function OwnerDashboardPage() {
 
   const fetchData = async () => {
     try {
-      const [spotsRes, menusRes, featuresRes, appsRes, eventsRes] = await Promise.all([
+      const [spotsRes, menusRes, eventsRes] = await Promise.all([
         fetch("/api/owner/spots", { headers: getAuthHeaders() }),
         fetch("/api/owner/menus", { headers: getAuthHeaders() }),
-        fetch("/api/features/accepting", { headers: getAuthHeaders() }),
-        fetch("/api/owner/feature-applications", { headers: getAuthHeaders() }),
         fetch("/api/owner/events", { headers: getAuthHeaders() }),
       ]);
 
@@ -448,57 +421,12 @@ export function OwnerDashboardPage() {
         setMenus(menusData);
       }
 
-      if (featuresRes.ok) {
-        const featuresData = await featuresRes.json();
-        setAcceptingFeatures(featuresData);
-      }
-
-      if (appsRes.ok) {
-        const appsData = await appsRes.json();
-        setMyApplications(appsData);
-      }
-
       if (eventsRes.ok) {
         const eventsData = await eventsRes.json();
         setMyEvents(eventsData);
       }
     } catch (error) {
       console.error("Error fetching data:", error);
-    }
-  };
-
-  const handleApplyToFeature = async () => {
-    try {
-      const res = await fetch("/api/owner/feature-applications", {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          featureId: selectedFeatureId,
-          spotId: selectedSpotId,
-          message: applicationMessage,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "応募に失敗しました");
-      }
-
-      toast({
-        title: "応募完了",
-        description: "特集への応募が完了しました。審査結果をお待ちください。",
-      });
-      setIsFeatureAppDialogOpen(false);
-      setSelectedFeatureId("");
-      setSelectedSpotId("");
-      setApplicationMessage("");
-      fetchData();
-    } catch (error: any) {
-      toast({
-        title: "エラー",
-        description: error.message,
-        variant: "destructive",
-      });
     }
   };
 
@@ -909,10 +837,6 @@ export function OwnerDashboardPage() {
           <TabsList className="mb-4 flex-wrap gap-1">
             <TabsTrigger value="spots">店舗</TabsTrigger>
             <TabsTrigger value="menus">メニュー</TabsTrigger>
-            <TabsTrigger value="features" className="gap-1">
-              <Sparkles className="h-4 w-4" />
-              特集応募
-            </TabsTrigger>
             <TabsTrigger value="events" className="gap-1">
               <Image className="h-4 w-4" />
               イベント
@@ -1345,197 +1269,6 @@ export function OwnerDashboardPage() {
                 })}
               </div>
             )}
-          </TabsContent>
-
-          <TabsContent value="features">
-            <div className="space-y-6">
-              <div>
-                <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-lg font-semibold">応募可能な特集</h2>
-                  <Dialog open={isFeatureAppDialogOpen} onOpenChange={(open) => {
-                    setIsFeatureAppDialogOpen(open);
-                    if (!open) {
-                      setSelectedFeatureId("");
-                      setSelectedSpotId("");
-                      setApplicationMessage("");
-                    }
-                  }}>
-                    <DialogTrigger asChild>
-                      <Button className="gap-2" data-testid="button-apply-feature">
-                        <Plus className="h-4 w-4" />
-                        特集に応募
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>特集への応募</DialogTitle>
-                        <DialogDescription>
-                          掲載したい特集と店舗を選択してください（掲載料: ¥20,000）
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4 py-4">
-                        <div>
-                          <Label>特集を選択</Label>
-                          <Select value={selectedFeatureId} onValueChange={setSelectedFeatureId}>
-                            <SelectTrigger data-testid="select-feature">
-                              <SelectValue placeholder="特集を選択" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {acceptingFeatures.map((f) => (
-                                <SelectItem key={f.id} value={f.id}>
-                                  {f.title}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>店舗を選択</Label>
-                          <Select value={selectedSpotId} onValueChange={setSelectedSpotId}>
-                            <SelectTrigger data-testid="select-spot-for-feature">
-                              <SelectValue placeholder="店舗を選択" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {spots.map((s) => (
-                                <SelectItem key={s.id} value={s.id}>
-                                  {s.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>アピールポイント（任意）</Label>
-                          <Textarea
-                            value={applicationMessage}
-                            onChange={(e) => setApplicationMessage(e.target.value)}
-                            placeholder="店舗の魅力やおすすめポイントをお書きください"
-                            data-testid="input-application-message"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setIsFeatureAppDialogOpen(false)}>
-                          キャンセル
-                        </Button>
-                        <Button
-                          onClick={handleApplyToFeature}
-                          disabled={!selectedFeatureId || !selectedSpotId}
-                          data-testid="button-submit-application"
-                        >
-                          応募する
-                        </Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-                
-                {acceptingFeatures.length > 0 ? (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {acceptingFeatures.map((feature) => (
-                      <Card key={feature.id} className="hover-elevate">
-                        <CardContent className="py-4">
-                          <div className="flex gap-4">
-                            <img
-                              src={feature.imageUrl}
-                              alt={feature.title}
-                              className="w-20 h-20 rounded-lg object-cover"
-                            />
-                            <div className="flex-1">
-                              <p className="font-medium">{feature.title}</p>
-                              {feature.description && (
-                                <p className="text-sm text-muted-foreground line-clamp-2">{feature.description}</p>
-                              )}
-                              <p className="text-xs text-muted-foreground mt-1">掲載料: ¥{feature.featureFee.toLocaleString()}</p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">
-                      <Sparkles className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                      <p>現在応募可能な特集はありません</p>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-
-              <div>
-                <h2 className="text-lg font-semibold mb-4">応募履歴</h2>
-                {myApplications.length > 0 ? (
-                  <div className="space-y-3">
-                    {myApplications.map((app) => (
-                      <Card key={app.id}>
-                        <CardContent className="py-4">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="flex-1">
-                              <p className="font-medium">{app.featureTitle || "特集"}</p>
-                              <p className="text-sm text-muted-foreground">{app.spotName}</p>
-                              {app.status === "approved" && (
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  掲載料: ¥{(app.featureFee || 20000).toLocaleString()}
-                                </p>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {app.status === "approved" && (
-                                <Button
-                                  size="sm"
-                                  onClick={async () => {
-                                    try {
-                                      const res = await fetch(`/api/owner/feature-applications/${app.id}/pay`, {
-                                        method: "POST",
-                                        headers: getAuthHeaders(),
-                                      });
-                                      if (!res.ok) {
-                                        const data = await res.json();
-                                        throw new Error(data.error || "支払い処理に失敗しました");
-                                      }
-                                      const data = await res.json();
-                                      if (data.url) {
-                                        window.location.href = data.url;
-                                      }
-                                    } catch (error: any) {
-                                      toast({
-                                        title: "エラー",
-                                        description: error.message,
-                                        variant: "destructive",
-                                      });
-                                    }
-                                  }}
-                                  data-testid={`button-pay-feature-${app.id}`}
-                                >
-                                  支払いへ進む
-                                </Button>
-                              )}
-                              <Badge variant={
-                                app.status === "approved" ? "default" :
-                                app.status === "rejected" ? "destructive" :
-                                app.status === "paid" ? "default" : "secondary"
-                              }>
-                                {app.status === "pending" ? "審査中" :
-                                 app.status === "approved" ? "承認済・支払い待ち" :
-                                 app.status === "rejected" ? "却下" :
-                                 app.status === "paid" ? "掲載中" : app.status}
-                              </Badge>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8 text-center text-muted-foreground">
-                      <p>応募履歴はありません</p>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-            </div>
           </TabsContent>
 
           <TabsContent value="events">
