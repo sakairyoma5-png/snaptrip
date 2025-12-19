@@ -9,12 +9,9 @@ import {
   type Admin, type InsertAdmin,
   type SpotView, type InsertSpotView,
   type MenuView, type InsertMenuView,
-  type FeaturedCollection, type InsertFeaturedCollection,
-  type FeatureApplication, type InsertFeatureApplication,
-  type FeatureSpot, type InsertFeatureSpot,
   type Event, type InsertEvent,
   users, spots, menus, savedSpots, visitedSpots, chatMessages, storeOwners, admins, spotViews, menuViews,
-  featuredCollections, featureApplications, featureSpots, events
+  events
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, ilike, or, inArray, sql } from "drizzle-orm";
@@ -121,28 +118,6 @@ export interface IStorage {
     aestheticFilters: Array<{ aesthetic: string; count: number }>;
     dailyTrend: Array<{ date: string; views: number; favorites: number }>;
   }>;
-
-  // 特集機能
-  getFeaturedCollections(): Promise<FeaturedCollection[]>;
-  getPublishedFeaturedCollections(): Promise<FeaturedCollection[]>;
-  getAcceptingFeaturedCollections(): Promise<FeaturedCollection[]>;
-  getFeaturedCollection(id: string): Promise<FeaturedCollection | undefined>;
-  createFeaturedCollection(data: InsertFeaturedCollection): Promise<FeaturedCollection>;
-  updateFeaturedCollection(id: string, data: Partial<InsertFeaturedCollection>): Promise<FeaturedCollection | undefined>;
-  deleteFeaturedCollection(id: string): Promise<void>;
-
-  // 特集応募
-  getFeatureApplication(id: string): Promise<FeatureApplication | undefined>;
-  getFeatureApplications(featureId: string): Promise<(FeatureApplication & { spotName?: string; ownerName?: string })[]>;
-  getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string; featureFee?: number })[]>;
-  createFeatureApplication(data: InsertFeatureApplication): Promise<FeatureApplication>;
-  updateFeatureApplication(id: string, data: Partial<InsertFeatureApplication>): Promise<FeatureApplication | undefined>;
-  deleteFeatureApplication(id: string): Promise<void>;
-
-  // 特集掲載スポット
-  getFeatureSpots(featureId: string): Promise<(FeatureSpot & { spot: Spot })[]>;
-  addFeatureSpot(data: InsertFeatureSpot): Promise<FeatureSpot>;
-  removeFeatureSpot(featureId: string, spotId: string): Promise<void>;
 
   // イベント
   getEvents(): Promise<Event[]>;
@@ -812,123 +787,6 @@ export class DatabaseStorage implements IStorage {
       totalViews: viewCount.count,
       totalFavorites: favCount.count,
     };
-  }
-
-  // 特集機能
-  async getFeaturedCollections(): Promise<FeaturedCollection[]> {
-    return db.select().from(featuredCollections).orderBy(desc(featuredCollections.createdAt));
-  }
-
-  async getPublishedFeaturedCollections(): Promise<FeaturedCollection[]> {
-    return db.select().from(featuredCollections)
-      .where(eq(featuredCollections.isPublished, true))
-      .orderBy(desc(featuredCollections.createdAt));
-  }
-
-  async getAcceptingFeaturedCollections(): Promise<FeaturedCollection[]> {
-    return db.select().from(featuredCollections)
-      .where(eq(featuredCollections.isAcceptingApplications, true))
-      .orderBy(desc(featuredCollections.createdAt));
-  }
-
-  async getFeaturedCollection(id: string): Promise<FeaturedCollection | undefined> {
-    const [feature] = await db.select().from(featuredCollections).where(eq(featuredCollections.id, id));
-    return feature;
-  }
-
-  async createFeaturedCollection(data: InsertFeaturedCollection): Promise<FeaturedCollection> {
-    const [feature] = await db.insert(featuredCollections).values(data).returning();
-    return feature;
-  }
-
-  async updateFeaturedCollection(id: string, data: Partial<InsertFeaturedCollection>): Promise<FeaturedCollection | undefined> {
-    const [feature] = await db.update(featuredCollections).set(data).where(eq(featuredCollections.id, id)).returning();
-    return feature;
-  }
-
-  async deleteFeaturedCollection(id: string): Promise<void> {
-    await db.delete(featureSpots).where(eq(featureSpots.featureId, id));
-    await db.delete(featureApplications).where(eq(featureApplications.featureId, id));
-    await db.delete(featuredCollections).where(eq(featuredCollections.id, id));
-  }
-
-  // 特集応募
-  async getFeatureApplication(id: string): Promise<FeatureApplication | undefined> {
-    const [app] = await db.select().from(featureApplications).where(eq(featureApplications.id, id));
-    return app;
-  }
-
-  async getFeatureApplications(featureId: string): Promise<(FeatureApplication & { spotName?: string; ownerName?: string })[]> {
-    const applications = await db.select().from(featureApplications)
-      .where(eq(featureApplications.featureId, featureId))
-      .orderBy(desc(featureApplications.createdAt));
-    
-    const result = await Promise.all(applications.map(async (app) => {
-      const [spot] = await db.select().from(spots).where(eq(spots.id, app.spotId));
-      const [owner] = await db.select().from(storeOwners).where(eq(storeOwners.id, app.ownerId));
-      return {
-        ...app,
-        spotName: spot?.name,
-        ownerName: owner?.displayName,
-      };
-    }));
-    return result;
-  }
-
-  async getFeatureApplicationsByOwner(ownerId: string): Promise<(FeatureApplication & { featureTitle?: string; spotName?: string; featureFee?: number })[]> {
-    const applications = await db.select().from(featureApplications)
-      .where(eq(featureApplications.ownerId, ownerId))
-      .orderBy(desc(featureApplications.createdAt));
-    
-    const result = await Promise.all(applications.map(async (app) => {
-      const [feature] = await db.select().from(featuredCollections).where(eq(featuredCollections.id, app.featureId));
-      const [spot] = await db.select().from(spots).where(eq(spots.id, app.spotId));
-      return {
-        ...app,
-        featureTitle: feature?.title,
-        spotName: spot?.name,
-        featureFee: feature?.featureFee,
-      };
-    }));
-    return result;
-  }
-
-  async createFeatureApplication(data: InsertFeatureApplication): Promise<FeatureApplication> {
-    const [app] = await db.insert(featureApplications).values(data).returning();
-    return app;
-  }
-
-  async updateFeatureApplication(id: string, data: Partial<InsertFeatureApplication>): Promise<FeatureApplication | undefined> {
-    const [app] = await db.update(featureApplications).set(data).where(eq(featureApplications.id, id)).returning();
-    return app;
-  }
-
-  async deleteFeatureApplication(id: string): Promise<void> {
-    await db.delete(featureApplications).where(eq(featureApplications.id, id));
-  }
-
-  // 特集掲載スポット
-  async getFeatureSpots(featureId: string): Promise<(FeatureSpot & { spot: Spot })[]> {
-    const featureSpotsList = await db.select().from(featureSpots)
-      .where(eq(featureSpots.featureId, featureId))
-      .orderBy(featureSpots.order);
-    
-    const result = await Promise.all(featureSpotsList.map(async (fs) => {
-      const [spot] = await db.select().from(spots).where(eq(spots.id, fs.spotId));
-      return { ...fs, spot };
-    }));
-    return result;
-  }
-
-  async addFeatureSpot(data: InsertFeatureSpot): Promise<FeatureSpot> {
-    const [fs] = await db.insert(featureSpots).values(data).returning();
-    return fs;
-  }
-
-  async removeFeatureSpot(featureId: string, spotId: string): Promise<void> {
-    await db.delete(featureSpots).where(
-      and(eq(featureSpots.featureId, featureId), eq(featureSpots.spotId, spotId))
-    );
   }
 
   // イベント
