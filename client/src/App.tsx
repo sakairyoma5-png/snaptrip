@@ -123,7 +123,7 @@ function AppLayout() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main>
+      <main className="pb-16">
         <UserRouter />
       </main>
       <BottomNav active={activeNav} onNavigate={handleNavigate} />

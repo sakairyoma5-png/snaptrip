@@ -96,7 +96,7 @@ export function MapPage() {
   } : null;
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col">
+    <div className="h-[calc(100vh-8rem-4rem)] flex flex-col">
       <div className="p-4 space-y-3 border-b">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold">マップで探す</h1>
